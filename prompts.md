@@ -1941,3 +1941,420 @@ n96
 at game end leave scores on user tiles until subsequent user click, do
 display the host wins x to y on a s s hand message but leave score totals
 on user tiles. Clear them to zero after any subsequent user click.
+#### n100
+n100
+
++ show help at start for any click, even on disabled keypad
+
++ keep size of boxes on option page constant
+
++ curious bug: have three contests on sheet, two work, other seems to
+  connect but downloads zero scores. how to debug?
+
+
+#### n101
+n101
+
+
+options make data shorter -  respect old iphone se2 size 
+
+after import change contest to recent data
+
+scores - rearrange UI. idea is that 99 % of UI is entering a score and clicking a player.
+put those at top - player tiles at top
+move accumulated total to bottom
+
+
+
+#### n102
+n102
+
+reduce text messages to user, only display to provide help.
+
+after successful download, stay on options page with downloaded
+contest active 
+
+Do not display "xx has highest double ..." unless ? is clicked.
+
+Use green dot to indicate first player. Replace  "xx is first
+message" instead show green dot. extinguish after any click.
+
+Delete all hand ... text messages. Add a curreent hand subtotal to the score history:  format domino brick icon followed by hand totals, e.g. 12/2, followed by winner name or tied.
+
+replace game won message with flashing circle 3 times. and add message to score histor * 34/2 winner. Note game end produces
+two messages - first the hand score, then the game score.
+
+keep score history indefinitely, truncate as needed.
+
+on download and create specify just one name, used to identify
+scorekeeper, any string ok.
+
+add column with scorekeeper name to score sheet.
+
+implicit if scoreekeeper is blank asssume first player.
+
+
+#### n103
+n103
+
+Options: cloud, make more compact so both fields are visible
+
+recent scores should inclue red x to delete a score
+and score lines should be column adjusted, icon, score, text
+
+activate cloud, get new sheet but no 4 coliumn truncation, no header,
+no scores
+
+double click on options no longer print version tag
+
+options / import / help shows wrong message first
+
+on game start, highlight both tiles with green dot until one is clicked
+
+
+#### n104
+n104
+
+cloud sheet: a bug of failed cloud activation, sheet created, but otherwise empty and no scores.
+
+cloud fields: (actually all fields) when adding players, configuring
+sheet name, scorekeeper, etc. like to keep that data block a non
+scrolling set of options and buttons. scores, clearly, can scroll.
+please review and advise difficulties. example: Cloud fields could
+be:
+Sheet  ____________
+Scorer ____________
+
+and new names could be:
+Player1 ___________
+Player2 ___________
+<add>.  <cancel>
+
+status / help
+generally blank, but ? should always provide help for last action.
+e.g.
+new game.  click outside player.  "Click on user with high double..."
+import.    add <import> <cancel> buttons to first line
+           click on non-button.    "Paste data, then click import or cancel"
+export.    click on ?             "n scores in data, copy to save"
+and should be blank whenever tab changes, e.g. from options to score
+
+recent scores: 3 columns, red x only for current game, black - for scores
+of previous games. additionally, truncate score history at startup, keep only
+last GAME_HISTORY = 5 games.
+
+DB click: i no longer see version stamp, like to have it
+
+import / help: like to redo import flow with import cancel buttons below
+scrolling scores window
+
+starter highlighting: dots stay on until first player selected
+
+sorry about typos
+
+
+----- additional detail
+
+cloud bug: yes cloud should be enabled and existing scores should be uploaded
+
+score history: yes, only refers to number of games shown in the score history
+
+three columns: yes use - vs x for old scores that cannot be deleted
+
+status / help: yes clear status w/o reappearance
+
+import: yes, want the buttons always visible and data scrolling a box above
+
+double click: version stamp only shows up on options tab status area click
+
+Minor correction: Click on player is correct, my bad
+
+------ todo:
+
+new game - not showing "Click player..." on non-player click
+takes hand -> hand (Able hand)
+wins -> game (Able game)
+DATA block should stay same size on Options tab
+still not seeing version stamp
+Options Erase: put buttons in Data block, show message for any other click or ?
+
+------ todo.2:
+
+Erase, show message only for other click or ? and put in status area.
+Import, DATA block doesn't fit buttons for SE
+Help: Disable cloud, click ?, expect "Cloud backup disabled"
+Help: Enable cloud, leaves old status, should show dialog with fields filled in.
+Sheet name: treat as strict ASCII, no special password processing. show value
+on cloud fields.
+Options: Dark: should clear status, pressing ? should say Dark mode set. Check mark
+or other click should clear.
+remove the 0 total, put values instead into recent scores, so numbers entered there now show up in a new line on the recent scores tab
+
+------- todo.3:
+
+click dark mode twice, message does not change. should be blank, then report new state after ?
+import - button still cropped in SE display
+erase - put buttons in data field, display message only on ?
+needs more detail here for "remove the 0 total, put values instead into recent scores, so numbers entered there now show up in a new line on the recent scores tab"
+like to remove the "Total" field below the keypad. when a keypad digit is clicked
+it shows up as a new "recent score" and name and red star added after player
+is clicked.
+Need to make DATA block bigger and status block smaller on Options tab
+When re-enabling cloud backup, buttons should be Enable and Cancel. note buttons
+are currently clipped on an SE display. Help for re-enabling cloud should read
+"Click enable to restore cloud backup. Update Score keeper name as needed."
+#### n105
+n105
+
+score: enter number click domino without player, get broken entry
+expect: cleared entry
+
+score: make recent scores fill available space
+
+following are ideas about options page, help / status stuff. concludes
+with notion of replace all with a prop sheet.
+
+click off cloud: message shout appear in status.
+
+Click export: then dark: then status: get export help: expect: dark enabled.
+
+upshot each change should display:
+cloud:
+dark:
+max:
+import:
+export:
+erase:
+
+then check or other click erases, then ? displays last help as above. now getting previous help, e.g cloud re-enable, get help for export.
+
+re-enable cloud and specify new sheet, works, but just remove editing of sheet name and just show name, do allow editing storekeeper, but retain locally
+ and use in subsequent scoring. and button = Reconnect vs Enable
+
+turn off dark mode, should get system color, instead export help
+
+change set to contest everywhere.
+
+seeing scroll bar in recent scores, please suppress.
+
+Cloud: and Erase: should have labels, like Export had DATA - DETAILS and CONFIRMATION, and match
+size and placement of controls with Parameters (e.g. spacing and font size)
+
+every UI action has three parameters:
+status message
+help message
+verbosity.
+if verbosity is 1, show status message.
+if verbosity is 0, only show status after ? click
+show help otherwise after click
+
+Player selection: - shows UI for names.
+verbosity is 0
+status message is enter player names
+help message is the first player is by default the score keeper. score keeper
+allows for multiple scorers and helps correct bad data
+
+Options: Cloud
+verbosity is 1
+if cloud on and turning off:
+status message is "Cloud backup is disabled."
+help message is "Click again to turn on and change or reuse settings"
+
+if cloud off and turning on:
+status message is enter Enter a name for this contest. Share this name
+for others to see / update this contest.
+help message is "Pick a name that is unlikely to be used. Say the pe67
+for the first initials of the two players and the last two digits of
+the year they met."
+
+Options: Dark
+verbosity is 1
+status message is Dark is on / System color
+help message is "Click to toggle Dark mode."
+
+Options Max:
+verbosity is 0
+status message is: "Score nn points to win a game"
+help message is" "Change score to match your game"
+
+Scores Import:
+verbosity is 1
+Paste score data and click Add to Import data.
+Scores are also appended to cloud data if enabled.
+
+Scores Export:
+verbosity is 1
+
+redo options page as a prop sheet
+
+
+
+#### n106
+n106
+
+some items on the scores tab:
+
+bug: enter number click domino without player
+get: score with no player broken entry
+expect: cleared entry and scores collapsed
+
+bug: start new game and give just one plaer a score
+get: user names misalligned vertically, no zero shown
+expect: blank for zero score fine, but names should be level
+
+UI tweak: let status / recent scores div fill available space
+and remove scroll bar from recent scores
+
+#### n107
+n107
+
+data sync: please invoke whenever a new contest is selected, and on every start, to ensure sync.
+
+options: like to reorg as a tabbed property sheet. Tabs:
+
+Players
+    show list of current contests.
+    select one to define current players.
+    have + / - buttons. to add a new player set. - to do as erase did.
+    default guest / host no erase'able
+
+Cloud
+    shows cloud name and optional scorekeeper, blank at start.
+    has enable / disable button depending on curreent state.
+    has cancel button to return
+
+Options
+    has dark mode
+    has max score
+    has alternate option, else no first player indicator
+
+Data
+    shows current scores (like on stats page), for export
+    buttons:
+    Import - to add scores on data
+
+#### n108
+n108
+
+options tab:
+
+like a more consistent styling with minimal borders changing
+
+put status box inside, specific to each tab
+
+remove PLAYERS title in box, replace with names of current players
+
+arrange tabs vertically:
+
+===========================
+----------           
+_____ vs _____
+ps vs pe        +
+xa vs jk        -
+
+
+
+----------
+
+===========================
+
+Cloud:
+
+===========================
+Enable / Disable
+
+Backup ID   ____________ 
+Scorekeeper ____________
+
+===========================
+
+Options:
+
+===========================
+Dark
+First
+Max
+==========================
+
+Data:
+
+=========================
+
+------------------------
+<scores>
+-----------------------
+
+Import
+
+=========================
+
+notes:
+replace Player combo box with list selection.
+do not allow deleting host vs guest.
+show player1/2 with add button to add
+or create new ___ VS __ line in listbox
+deleting a contest is equivalent to erase
+update player1 vs player2 heading with current selection
+
+Cloud has fields filled in for current contest
+user can update and click SAVE.
+
+Data just show current data, suitable for copy / export
+user can edit and click import to add new data
+after Import status shows number of scores added
+no erase button
+
+
+#### n109
+n109
+
+cool. items:
+
+one big box like old PARAMETERS one, but the title is the name of the
+current contest, udpated by selections in Players. With same font and
+small caps: PLAYER1 vs PLAYER2.
+
+Players:
+move download into cloud tab
+on selection, change title
+on add, create new ___ VS __ line in listbox
+on delete, like erase before
+switch to next up contest
+
+Cloud:
+put all controls into one box, same size as Players.
+Enable does a download, no need for extra button.
+No need for a save button, Enable keeps settings.
+
+Options:
+make box same size as players
+
+Scores:
+make box same size a playes, remove SCORES header
+
+#### n110
+ All:
+ move A VS B title to top and solid lower case like old PARAMETERS title. vs can be lower case.
+
+ make status / info box same size and bottom of tab for all four tabs
+
+
+ Cloud
+ If Scorekeeper not set, make first player. But setting only save locally.
+ move disable button to bottom left.
+ OK if blank space between controls and help box
+
+ Data
+ move Import button to bottom left, matching Cloud layout for enable button
+
+
+#### n111
+n111
+
+move cloud / enable and scores / import buttons to lower right.
+move help / status below tab box, vs. bottom of page
+make scores box on Data hold integral number of lines and stop
+scroll on whole line display
+let font of names in title P vs E be small caps like Titles of boxes on Status page
+
+

@@ -29,7 +29,7 @@ Screenshots:
 | :--- | :--- |
 | <img src="screenshots/stats.png" alt="Statistics tab showing totals, recent games, and win margins" height="350"> | <img src="screenshots/options.png" alt="Options tab showing contest and score settings" height="350"> |
 
-Last is Options: set up separate contests labeled by player names. Choose **New...** from **Players**, then enter both player names in the Data box. Choose **Download...** to make a local copy of a shared contest. The Parameters box also configures top score, cloud sharing, and dark mode. Scores can be imported or exported with the shared Data and Status boxes.
+Last is Options: the Players, Cloud, Options, and Data tabs organize contests, sharing, game settings, and score transfer. Select a contest from the Players list; use **+** to add one or **−** to remove one. Host vs Guest cannot be removed. The Options tab sets dark mode, the top score, and first-player guidance.
 
 ### Web App
 
@@ -42,9 +42,7 @@ the bottom of the screen, and select Add to Home Screen.
 
 ### Data
 
-Options has one shared Data box for player names, import/export data, and cloud sheet details. The Data and Status boxes remain the same size as their contents change; scroll inside them when necessary.
-The three score actions operate on the selected contest.
-* *Export* shows current contest data in the Data box and copies it to the clipboard:
+The Data tab displays the selected contest's completed scores as editable text. Copy the text to export it:
 
     ```text
     Date,Host,Guest
@@ -52,15 +50,11 @@ The three score actions operate on the selected contest.
     1978-01-03T18:00,54,31
     ```
 
-First player names header, followed by date, time and player scores for each completed game. You have to paste the clipboard data into a mail message or web document to save it.
-* *Import* first switches Data to score-entry mode. Paste data and select Import again to add
-  scores to the contest named in the data header; that contest becomes active after import. If a
-  timestamp already exists, the existing local score is kept. Status reports how many records
-  were added out of those supplied. For testing,
-  you can import 75 scores from [test75](test75).
-* *Erase* removes the selected contest and its cloud link from this device after confirmation. It does not erase the server copy; use **Download...** with the sheet name and both player names to restore a local copy.
+The header contains the player names, followed by dates, times and scores. Edit or paste data and select **Import** to add scores to the current contest; the header must match its player names. Existing timestamps are retained, and status reports how many records were added. Edits to existing rows do not change saved scores. For testing, use data from [test75](test/test75) with its matching player names.
 
-To create a shared score sheet, deploy [code.gs](code.gs) as an Apps Script web app at the endpoint configured in [index.html](index.html), then enable **Cloud** for a contest and choose a hard-to-guess sheet name. Treat that name as a password: anyone with it and both player names can download and add scores. The server creates a three-column sheet with room for 500 scores plus its header row, then adds rows as needed.
+Removing a contest on Players erases its local data and cloud link after confirmation, but leaves the server copy. To restore it, select or add the same player names, then enable Cloud with the matching backup ID.
+
+To share scores, deploy [code.gs](code.gs) as an Apps Script web app at the endpoint configured in [index.html](index.html). On the Cloud tab, enter a hard-to-guess backup ID and an optional scorekeeper, then select **Enable**. The scorekeeper defaults to the first player; this setting is saved locally, while the scorekeeper is recorded on uploaded scores. Enabling links to an existing matching sheet and syncs its scores, or creates a new sheet; there is no separate Save action. To change settings while enabled, disable Cloud and enable it again after editing the fields. The app does not rename the previous sheet. Treat the ID as a password: anyone with it can download the contest and add scores. The server creates a four-column sheet with room for 500 scores plus its header row, then adds rows as needed.
 
 Completed games are uploaded when possible, and linked contests sync with the server at startup or when selected, at most once per day. Cloud updates are append-only. An identical score at an existing minute is ignored; if the same minute already has different scores, the server's record is kept. Cloud scores cannot be edited or erased from the app. A local erase removes the local contest and its link only; downloading it again creates a local copy of the latest server scores.
 

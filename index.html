@@ -56,6 +56,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .app{max-width:430px;margin:0 auto;display:flex;flex-direction:column;height:100%;height:100dvh;}
 .tab-content{flex:1;overflow-y:auto;padding:10px 10px 4px;-webkit-overflow-scrolling:touch;}
 .app[data-tab="0"] .tab-content{display:flex;flex-direction:column;}
+.app[data-tab="2"] .tab-content{display:flex;flex-direction:column;}
 .tabbar{
   display:flex;
   background:var(--color-background-primary);
@@ -290,9 +291,10 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .data-action-row .action-btn{margin:0;padding:7px 8px;font-size:12px;}
 .inline-confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--color-text-secondary);}
 .inline-confirm .action-btn{width:auto;margin:0;padding:7px 10px;}
-.option-status{height:78px;min-height:78px;max-height:78px;padding:7px 8px;overflow-y:auto;}
+.option-status{height:78px;min-height:78px;max-height:78px;padding:7px 8px;overflow-y:auto;margin:8px 0 0;flex:0 0 78px;}
 @media (max-width: 375px) {
   .option-status{height:68px;min-height:68px;max-height:68px;}
+  .option-status{flex-basis:68px;}
   .data-panel{height:200px;}
   .data-actions{gap:5px;}
   .data-actions .action-btn{height:36px;padding:6px 4px;font-size:12px;}
@@ -309,6 +311,27 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .option-pill.top-score-pill{justify-content:space-between;padding-right:8px;}
 .option-pill.top-score-pill input{width:48px;height:24px;padding:3px 5px;border:0.5px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-background-primary);color:var(--color-text-primary);font:inherit;}
 .player-select{width:100%;height:34px;min-height:34px;padding:0 9px;border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);border:0.5px solid var(--color-border-tertiary);font:inherit;font-size:13px;}
+.options-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;background:var(--color-background-secondary);padding:3px;border-radius:var(--border-radius-md);}
+.options-tab{border:0;border-radius:8px;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:12px;padding:8px 3px;cursor:pointer;}
+.options-tab.active{background:var(--color-background-primary);color:var(--color-text-primary);font-weight:600;}
+.property-sheet{height:400px;flex:0 0 400px;background:var(--color-background-primary);border-radius:var(--border-radius-lg);padding:14px;display:flex;flex-direction:column;gap:12px;}
+.options-heading{font-size:14px;font-weight:600;font-variant:small-caps;letter-spacing:0.04em;color:var(--color-text-primary);text-align:center;overflow-wrap:anywhere;margin-bottom:8px;flex-shrink:0;}
+.property-footer{display:flex;justify-content:flex-end;margin-top:auto;}
+.property-footer:empty{display:none;}
+.property-footer .action-btn{width:auto;min-width:100px;margin:0;}
+.contest-list-layout{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;}
+.contest-list{display:flex;flex:1;flex-direction:column;gap:3px;min-height:50px;max-height:210px;overflow-y:auto;background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:4px;}
+.contest-item{border:0;border-radius:8px;background:transparent;color:var(--color-text-primary);font:inherit;text-align:left;padding:10px;overflow-wrap:anywhere;cursor:pointer;}
+.contest-item.selected{background:var(--color-background-primary);font-weight:600;}
+.contest-buttons{display:flex;flex-direction:column;gap:8px;}
+.contest-buttons .action-btn{margin:0;font-size:20px;padding:4px;}
+.property-sheet .action-btn:disabled{opacity:0.4;cursor:default;}
+.property-sheet .cloud-form-row{grid-template-columns:95px minmax(0,1fr);}
+.property-options{display:flex;flex-direction:column;gap:12px;}
+.property-options label{display:flex;align-items:center;gap:10px;color:var(--color-text-primary);font-size:15px;}
+.property-options input[type=checkbox]{width:18px;height:18px;accent-color:#1D9E75;}
+.property-options input[type=number]{width:80px;}
+.property-sheet textarea.export-area{height:198px;line-height:18px;padding:8px 9px;margin:0;color:var(--color-text-primary);}
 </style>
 </head>
 <body>
@@ -328,6 +351,7 @@ const CLOUD_RECENT_PREFIX = 'dom_recent_cloud_import:';
 const GAME_HISTORY = 5;
 let pendingSyncPromise = null;
 let statsYearAnimationTimer = null;
+let optionsDataSnapTimer = null;
 
 function withContestLock(contest, callback){
   if(navigator.locks && navigator.locks.request){
@@ -466,6 +490,8 @@ const S={
   pendingScoreEntryId:null,
   highestDoublePlayer:-1,
   theme:'system',
+  alternate:true,
+  optionsTab:'players',
   showNewContestInputs:false,
   hideNewContestHelp:false,
   lastNames:['',''],
@@ -481,6 +507,7 @@ const S={
   backupEnabled:false,
   optionsDataMode:'empty',
   optionsDataText:'',
+  optionsDataDirty:false,
   cloudSheetName:'',
   cloudScorekeeper:''
 };
@@ -495,7 +522,7 @@ document.addEventListener('click', event => {
   }else if(S.tab===0){
     if(S.phase==='start' && !event.target.closest('.scard')){
       notifyStarterPrompt();
-    }else if(waitingForHighDouble() && !event.target.closest('.scard')){
+    }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard')){
       notifyHighDoublePrompt();
     }
   }
@@ -632,6 +659,66 @@ function validCloudSheetName(name){
     && !/[\\\/?*\[\]:]/.test(name);
 }
 
+async function saveCloudSettings(enable=S.backupEnabled){
+  const contest=getContestKey(S.names);
+  const names=[...S.names];
+  const sheetName=String(S.cloudSheetName || '');
+  const scorekeeper=String(S.cloudScorekeeper || names[0] || '').trim();
+  const epoch=getClearEpoch(contest);
+  if(!contest){
+    setStatus('Select a contest first.',0,'error');
+    return;
+  }
+  if((sheetName && !validCloudSheetName(sheetName)) || (enable && !sheetName)){
+    setStatus('Enter a valid backup ID (1–100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
+    return;
+  }
+  try{
+    await withContestLock(contest, async () => {
+      if(epoch!==getClearEpoch(contest)) throw new Error('The contest was erased.');
+      const previous=getBackupConfig(contest);
+      let scriptVersion=previous.scriptVersion;
+      if(enable && (!previous.enabled || previous.sheetName!==sheetName)){
+        const response=await fetch(`${CLOUD_API_URL}?sheet=${encodeURIComponent(sheetName)}`,{mode:'cors',cache:'no-store'});
+        if(!response.ok) throw new Error(`Cloud lookup failed (${response.status})`);
+        let result=await response.json();
+        if(result.status!=='success'){
+          if(!/^(?:Error: )?Sheet not found$/.test(String(result.message || ''))) throw new Error(result.message || 'Cloud lookup failed');
+          const created=await fetch(CLOUD_API_URL,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({mode:'create',sheet:sheetName,names})});
+          if(!created.ok) throw new Error(`Sheet creation failed (${created.status})`);
+          result=await created.json();
+          if(result.status!=='success') throw new Error(result.message || 'Sheet creation failed');
+        }
+        if(getContestKey(result.names)!==contest) throw new Error('Player names do not match the backup sheet.');
+        scriptVersion=String(result.script_version || '');
+      }
+      if(epoch!==getClearEpoch(contest)) throw new Error('The contest was erased.');
+      setBackupConfig(contest,{sheetName,scorekeeper,enabled:enable,scriptVersion});
+      if(previous.sheetName!==sheetName || !previous.enabled && enable){
+        localStorage.removeItem(CLOUD_SYNC_PREFIX+contest);
+      }
+      if(S.contests[contest]) S.contests[contest].scorekeeperName=scorekeeper;
+      if(getContestKey(S.names)===contest){
+        S.backupEnabled=enable;
+        S.scorekeeperName=scorekeeper;
+        S.scriptVersion=scriptVersion;
+        S.cloudSheetName=sheetName;
+        S.cloudScorekeeper=scorekeeper;
+        save();
+        render();
+      }else{
+        save();
+      }
+    });
+    if(getContestKey(S.names)===contest){
+      setStatus(enable?'Cloud settings saved.':'Cloud settings saved; backup is disabled.',0,'status');
+      if(enable) syncActiveContest();
+    }
+  }catch(error){
+    if(getContestKey(S.names)===contest) setStatus(`Could not save cloud settings: ${error.message || error}`,0,'error');
+  }
+}
+
 function cancelCloudFlow(){
   S.optionsDataMode='empty';
   S.cloudSheetName='';
@@ -645,7 +732,7 @@ async function createCloudSheet(){
   const field=document.getElementById('cloud-sheet-name');
   const sheetName=String(field ? field.value : S.cloudSheetName || '');
   const scorekeeperField=document.getElementById('cloud-scorekeeper');
-  const scorekeeper=String(scorekeeperField ? scorekeeperField.value : S.cloudScorekeeper || '').trim();
+  const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
   const contest=getContestKey(S.names);
   const names=[...S.names];
   const games=[...(S.pastGames || [])];
@@ -740,7 +827,7 @@ async function downloadCloudContest(){
   const sheetField=document.getElementById('cloud-sheet-name');
   const sheetName=String(sheetField ? sheetField.value : S.cloudSheetName || '');
   const scorekeeperField=document.getElementById('cloud-scorekeeper');
-  const scorekeeper=String(scorekeeperField ? scorekeeperField.value : S.cloudScorekeeper || '').trim();
+  const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
   if(!validCloudSheetName(sheetName)){
     setStatus('Enter a valid sheet name (1–100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
     return;
@@ -813,6 +900,7 @@ async function downloadCloudContest(){
 
 function beginPlayerEntry(){
   S.lastNames=[...S.names];
+  S.newNames=['',''];
   S.showNewContestInputs=true;
   S.optionsDataMode='new-contest';
   S.optionsDataText='';
@@ -830,11 +918,9 @@ function toggleDarkMode(enabled){
   S.theme=enabled?'dark':'system';
   applyTheme();
   save();
-  render();
-  S.status='';
-  S.statusUntil=0;
   S.helpMessage='';
   S.helpTab=-1;
+  setStatus(enabled?'Dark mode enabled.':'Using system appearance.',0,'status');
 }
 
 function getVersionStamp(){
@@ -944,6 +1030,8 @@ async function syncPendingGamesOnce(){
     attempted.add(`${game.contest}|${gameKey(game)}`);
     await withContestLock(game.contest, async () => {
       if(!readPendingGames().some(item => item.contest === game.contest && gameKey(item) === gameKey(game))) return;
+      const currentConfig=getBackupConfig(game.contest);
+      if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
       try{
         const names=Array.isArray(game.names) ? game.names : S.names;
         const response=await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
@@ -1011,6 +1099,8 @@ async function syncContestFromCloud(names){
   try{
     await withContestLock(contestKey, async () => {
       if(clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
+      const currentConfig=getBackupConfig(contestKey);
+      if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
       const cloudGames = await loadCloudGamesForContest(contestNames);
       if(!cloudGames || clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
 
@@ -1105,6 +1195,7 @@ function createContestFromData(){
   S.showNewContestInputs=false;
   S.optionsDataMode='empty';
   S.optionsDataText='';
+  S.optionsDataDirty=false;
   switchContest(names);
   setStatus(`Contest selected: ${names[0]} vs ${names[1]}.`,0);
 }
@@ -1149,6 +1240,7 @@ function load(){
     S.pendingScoreEntryId=null;
     S.optionsDataMode='empty';
     S.optionsDataText='';
+    S.optionsDataDirty=false;
     S.cloudSheetName='';
     S.cloudScorekeeper='';
     S.clearConfirm=null;
@@ -1211,6 +1303,8 @@ function load(){
       contest.scoreHistory=truncateScoreHistory(contest.scoreHistory,contest.records);
     });
     if(!S.theme) S.theme = 'system';
+    if(typeof S.alternate === 'undefined') S.alternate = true;
+    if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
     if(typeof S.helpTab === 'undefined') S.helpTab = -1;
@@ -1245,6 +1339,8 @@ function load(){
     const backupConfig=getBackupConfig();
     S.backupEnabled=backupConfig.enabled;
     S.scriptVersion=backupConfig.scriptVersion;
+    S.cloudSheetName=backupConfig.sheetName;
+    S.cloudScorekeeper=backupConfig.scorekeeper;
     if (backupConfig.url && backupConfig.enabled) fetchScriptVersion();
     if(repairedGameWinners) save();
   }catch(e){}
@@ -1298,7 +1394,8 @@ function updateContest() {
     starterSelection: S.starterSelection,
     highestDoublePlayer: S.highestDoublePlayer,
     lastGameEndStatus: S.lastGameEndStatus,
-    theme: S.theme
+    theme: S.theme,
+    alternate: S.alternate
   };
 }
 
@@ -1323,7 +1420,8 @@ function createEmptyContest(names) {
     starterSelection:true,
     highestDoublePlayer:-1,
     lastGameEndStatus:'',
-    theme:S.theme || 'system'
+    theme:S.theme || 'system',
+    alternate:true
   };
 }
 
@@ -1345,8 +1443,18 @@ function domTile(){
   return `<img src="domino.svg" class="domino-icon" alt="Domino icon"/>`;
 }
 
+function snapOptionsDataScroll(textarea){
+  clearTimeout(optionsDataSnapTimer);
+  optionsDataSnapTimer=setTimeout(()=>{
+    const lineHeight=Number.parseFloat(getComputedStyle(textarea).lineHeight);
+    if(!Number.isFinite(lineHeight) || lineHeight<=0) return;
+    const alignedScrollTop=Math.round(textarea.scrollTop/lineHeight)*lineHeight;
+    if(Math.abs(alignedScrollTop-textarea.scrollTop)>1) textarea.scrollTop=alignedScrollTop;
+  },150);
+}
+
 function setStatus(msg,timeout=5000,kind='info'){
-  if(kind==='info'){
+  if(kind==='info' && S.tab!==2){
     S.status='';
     S.statusUntil=0;
     LAST_STATUS_SET=Date.now();
@@ -1365,6 +1473,10 @@ function clearStatus(){
 function beginClearConfirmation(){
   const contest = getContestKey(S.names);
   if (!contest) return;
+  if(contest===getContestKey(['Host','Guest'])){
+    setStatus('Host vs Guest cannot be erased.',0,'error');
+    return;
+  }
   S.optionsDataMode='erase-confirm';
   S.optionsDataText='';
   S.status='';
@@ -1387,6 +1499,10 @@ async function performClearScores(){
   const confirm = S.clearConfirm || { contest: getContestKey(S.names), names: [...S.names] };
   const contest = confirm.contest || getContestKey(confirm.names || S.names);
   S.clearConfirm = null;
+  if(contest===getContestKey(['Host','Guest'])){
+    setStatus('Host vs Guest cannot be erased.',0,'error');
+    return;
+  }
   if (!contest) {
     save();
     render();
@@ -1399,34 +1515,20 @@ async function performClearScores(){
   const backupConfigs=readBackupConfigs();
   delete backupConfigs[contest];
   localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(backupConfigs));
-  S.names = ['', ''];
-  S.backupEnabled = false;
-  S.scriptVersion = '';
-  S.newNames = ['', ''];
-  S.pastGames = [];
-  S.scores = [0, 0];
-  S.handScores = [0, 0];
-  S.records = [];
-  S.scoreHistory = [];
-  S.scorekeeperName = '';
-  S.lastGameRecentScores = [];
-  S.gameOver = false;
-  S.pendingWin = false;
-  S.lastGameEndStatus = '';
-  S.phase = 'start';
-  S.handNum = 0;
-  S.firstPlayer = -1;
-  S.handFirstPlayer = -1;
-  S.highestDoublePlayer = -1;
-  S.lastAdded = ['', ''];
-  S.display = '';
-  S.showNewContestInputs = false;
+  const removedIndex=Math.max(0,Object.keys(S.contests).indexOf(contest));
+  delete S.contests[contest];
+  const defaultContest=getContestKey(['Host','Guest']);
+  if(!S.contests[defaultContest]) S.contests[defaultContest]=createEmptyContest(['Host','Guest']);
+  const contestKeys=Object.keys(S.contests);
+  const nextIndex=Math.min(removedIndex,contestKeys.length-1);
+  const nextNames=S.contests[contestKeys[nextIndex]].names;
+  S.showNewContestInputs=false;
   S.optionsDataMode='empty';
   S.optionsDataText='';
-  delete S.contests[contest];
+  switchContest(nextNames,true);
   save();
   render();
-  setStatus('Local contest erased. The server copy remains; use Download to restore it.',0);
+  setStatus('Local contest erased. The server copy remains; use Cloud to restore it.',0,'status');
 }
 
 function clearScoreHistoryIfNoScores(){
@@ -1507,10 +1609,12 @@ function flashWinner(index){
 }
 
 function notifyStarterPrompt(){
+  if(!S.alternate) return;
   setStatus('Click player with high double to start a new game.',0,'error');
 }
 
 function notifyHighDoublePrompt(){
+  if(!S.alternate) return;
   setStatus('Click player with high double to start a new game.',0,'error');
 }
 
@@ -1559,12 +1663,13 @@ function showHelp(){
     S.helpMessage = `Export copies this contest's completed scores. Save the copied text somewhere safe.`;
   } else if (S.optionsDataMode === 'erase-confirm') {
     S.helpMessage = `Erase removes local scores for this contest. The server copy remains and can be restored with Download.`;
-  } else if (S.tab === 2 && S.backupEnabled === false) {
-    S.helpMessage = `Cloud backup disabled.`;
-  } else if (S.tab === 2 && S.theme === 'dark') {
-    S.helpMessage = `Dark mode set.`;
   } else if (S.tab === 2) {
-    S.helpMessage = `Dark mode set to system appearance.`;
+    S.helpMessage = {
+      players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
+      cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
+      options:'Set dark mode, first-player guidance, and the score needed to win.',
+      data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
+    }[S.optionsTab] || '';
   } else {
     S.helpMessage = `Create a contest with New..., or copy a shared contest with Download.... Import and Export move score data. Erase removes only the local copy.`;
   }
@@ -2015,13 +2120,15 @@ async function appendContestDataToCloud(games, names, expectedEpoch) {
   if(typeof expectedEpoch === 'undefined') expectedEpoch = getClearEpoch(contest);
   return withContestLock(contest, async () => {
     if(expectedEpoch !== getClearEpoch(contest)) return null;
+    const currentConfig=getBackupConfig(contest);
+    if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return {ok:false,conflicts:0};
+    const payloadGames = games.map(game => ({
+      date: normalizeGameDate(game.date || game.time || '').date,
+      p1_score: Number(game.scores ? game.scores[0] : (game.p1_score || 0)),
+      p2_score: Number(game.scores ? game.scores[1] : (game.p2_score || 0)),
+      scorekeeper:String(game.scorekeeper || config.scorekeeper || names[0])
+    }));
     try {
-      const payloadGames = games.map(game => ({
-        date: normalizeGameDate(game.date || game.time || '').date,
-        p1_score: Number(game.scores ? game.scores[0] : (game.p1_score || 0)),
-        p2_score: Number(game.scores ? game.scores[1] : (game.p2_score || 0)),
-        scorekeeper:String(game.scorekeeper || config.scorekeeper || names[0])
-      }));
       const response = await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
         mode:'append',sheet:config.sheetName,names:[...names],games:payloadGames
       })});
@@ -2116,6 +2223,10 @@ async function doImport(){
     }
     
     const targetNames=names.map(name => name.trim());
+    if(getContestKey(targetNames)!==getContestKey(S.names)){
+      setStatus('The data header must match the selected contest.',0,'error');
+      return;
+    }
     const normalizedGames = games.map(game => ({...game, names:targetNames}));
     const uniqueGames = [];
     const seenKeys = new Set();
@@ -2151,6 +2262,7 @@ async function doImport(){
       }
       S.optionsDataMode='empty';
       S.optionsDataText='';
+      S.optionsDataDirty=false;
       save();
       render();
       return {added, conflicts};
@@ -2263,6 +2375,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.highestDoublePlayer = c.highestDoublePlayer;
     S.lastGameEndStatus = c.lastGameEndStatus || '';
     S.theme = c.theme || 'system';
+    S.alternate = typeof c.alternate === 'boolean' ? c.alternate : true;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
@@ -2281,6 +2394,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.starterSelection = true;
     S.highestDoublePlayer = -1;
     S.lastGameEndStatus = '';
+    S.alternate = true;
   }
   S.names = [...newNames];
   S.statsYear = 'all';
@@ -2294,9 +2408,10 @@ function switchContest(newNames, skipCurrentUpdate = false) {
   S.showFirstPlayer = false;
   S.optionsDataMode='empty';
   S.optionsDataText='';
-  S.cloudSheetName='';
-  S.cloudScorekeeper='';
+  S.optionsDataDirty=false;
   const backupConfig=getBackupConfig(key);
+  S.cloudSheetName=backupConfig.sheetName;
+  S.cloudScorekeeper=backupConfig.scorekeeper;
   S.backupEnabled=backupConfig.enabled;
   S.scriptVersion=backupConfig.scriptVersion;
   S.scoreHistory=ensureGameHistoryEntries(S.pastGames,S.names,S.scoreHistory);
@@ -2305,6 +2420,36 @@ function switchContest(newNames, skipCurrentUpdate = false) {
   save();
   render();
   if(S.backupEnabled) syncActiveContest();
+}
+
+function setOptionsTab(tab){
+  S.optionsTab=tab;
+  S.optionsDataMode='empty';
+  S.optionsDataDirty=false;
+  S.clearConfirm=null;
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
+  if(tab==='cloud'){
+    const config=getBackupConfig();
+    S.cloudSheetName=config.sheetName;
+    S.cloudScorekeeper=config.scorekeeper;
+  }
+  save();
+  render();
+}
+
+function toggleAlternate(enabled){
+  S.alternate=enabled;
+  if(!enabled){
+    S.starterSelection=false;
+    S.showFirstPlayer=false;
+    S.status='';
+    S.statusUntil=0;
+  }
+  save();
+  render();
 }
 
 function setTab(t){
@@ -2319,6 +2464,13 @@ function setTab(t){
   S.clearConfirm=null;
   if (t === 2 && (S.names[0] || S.names[1])) {
     S.showNewContestInputs = false;
+    S.optionsDataMode='empty';
+    S.optionsDataDirty=false;
+    if(S.optionsTab==='cloud'){
+      const config=getBackupConfig();
+      S.cloudSheetName=config.sheetName;
+      S.cloudScorekeeper=config.scorekeeper;
+    }
   }
   save();
   render();
@@ -2447,7 +2599,7 @@ function render(){
   const isTab0Mounted = S.tab === 0 && appEl.dataset.tab === '0' && appEl.querySelector('.scoreboard');
   if (isTab0Mounted) {
     const isStart = S.phase === 'start';
-    const highlightPlayers = S.phase === 'start' || waitingForHighDouble();
+    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
 
     // 1. Display bar
     const displayEl = document.getElementById('display-bar');
@@ -2474,7 +2626,7 @@ function render(){
     [0, 1].forEach(i => {
       const sc = scards[i];
       if (sc) {
-        sc.className = `scard ${highlightPlayers ? 'select-starter' : ''} ${S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : ''} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
+        sc.className = `scard ${highlightPlayers ? 'select-starter' : ''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : ''} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
         const pname = sc.querySelector('.pname');
         const scoreTot = sc.querySelector('.score-total');
         if (pname && pname.textContent !== S.names[i]) pname.textContent = S.names[i];
@@ -2515,10 +2667,10 @@ function render(){
   let content = '';
   if(S.tab===0){
     const isStart=S.phase==='start';
-    const highlightPlayers = S.phase === 'start' || waitingForHighDouble();
+    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
     const displayClass=S.display?'display-bar':'display-bar dim';
     const cards=[0,1].map(i=>`
-      <div class="scard ${highlightPlayers?'select-starter':''} ${S.showFirstPlayer && S.firstPlayer===i?'first-player':''} ${winnerFlashIdx===i?'winner-flash':''}" onclick="tapPlayer(${i})">
+      <div class="scard ${highlightPlayers?'select-starter':''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i?'first-player':''} ${winnerFlashIdx===i?'winner-flash':''}" onclick="tapPlayer(${i})">
         <div class="pname">${escapeHTML(S.names[i])}</div>
         <div class="score-total">${END_SCORE_HOLD ? (END_SCORE_HOLD[i] > 0 ? END_SCORE_HOLD[i] : '') : (!isStart && S.scores[i] > 0 ? S.scores[i] : '')}</div>
       </div>`).join('');
@@ -2726,105 +2878,76 @@ function render(){
   } else {
     const currentKey = getContestKey(S.names);
     const contestOptions = Object.keys(S.contests).map(k => {
-      const isSelected = !S.showNewContestInputs && currentKey === k;
-      const displayKey = k.split('|').map(escapeHTML).join(' vs ');
-      return `<option value="${escapeHTML(k)}" ${isSelected ? 'selected' : ''}>${displayKey}</option>`;
+      const isSelected = currentKey === k;
+      const label = (S.contests[k].names || []).map(escapeHTML).join(' vs ');
+      return `<button type="button" class="contest-item ${isSelected?'selected':''}" aria-pressed="${isSelected}" value="${escapeHTML(k)}" onclick="handleContestChange(this.value)">${label}</button>`;
     }).join('');
     const dataMode = S.optionsDataMode || 'empty';
-    const dataConfig = {
-      empty: {label:'DATA', placeholder:''},
-      import: {label:'DATA', placeholder:''},
-      export: {label:'DATA', placeholder:'No scores to export'},
-      'cloud-create': {label:'CLOUD SHEET', placeholder:'Choose a hard-to-guess name'},
-      'cloud-download': {label:'DOWNLOAD CONTEST', placeholder:'Sheet name'},
-      'new-contest': {label:'DATA', placeholder:'Player 1\nPlayer 2'}
-    }[dataMode] || {label:'DATA',placeholder:''};
-    const darkMode=S.theme==='dark';
-    const dataActions = dataMode==='cloud-create'
-        ? `<button class="action-btn primary" onclick="createCloudSheet()">${getBackupConfig().sheetName ? 'Enable' : 'Create sheet'}</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button>`
-        : dataMode==='cloud-download'
-          ? `<button class="action-btn primary" onclick="downloadCloudContest()">Download</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button>`
-        : dataMode==='new-contest'
-          ? `<button class="action-btn primary" onclick="createContestFromData()">Add</button><button class="action-btn" onclick="cancelNewContest()">Cancel</button>`
-          : dataMode==='import'
-            ? `<button class="action-btn primary" onclick="doImport()">Import</button><button class="action-btn" onclick="cancelImport()">Cancel</button>`
-          : dataMode==='erase-confirm'
-            ? `<button class="action-btn" onclick="cancelClearConfirmation()">Cancel</button><button class="action-btn danger" onclick="performClearScores()">Erase</button>`
-          : '';
-    const cloudFields = dataMode==='cloud-create'
-      ? `<div class="cloud-form-row"><label for="cloud-sheet-name">Sheet</label>
-         <input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHTML(dataConfig.placeholder)}" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
-         <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorer</label>
-         <input id="cloud-scorekeeper" class="cloud-input" type="text" autocomplete="name" placeholder="Defaults to first player" value="${escapeHTML(S.cloudScorekeeper || '')}" oninput="S.cloudScorekeeper=this.value"/></div>`
-      : dataMode==='cloud-download'
-        ? `<div class="cloud-form-row"><label for="cloud-sheet-name">Sheet</label>
-           <input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHTML(dataConfig.placeholder)}" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
-           <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorer</label>
-           <input id="cloud-scorekeeper" class="cloud-input" type="text" autocomplete="name" placeholder="Defaults to first player" value="${escapeHTML(S.cloudScorekeeper || '')}" oninput="S.cloudScorekeeper=this.value"/></div>`
-      : dataMode==='new-contest'
-        ? `<div class="contest-form-row"><label for="new-player-1">Player 1</label>
-           <input id="new-player-1" class="cloud-input" type="text" autocomplete="name" value="${escapeHTML((S.newNames && S.newNames[0]) || '')}" oninput="S.newNames[0]=this.value"/></div>
-           <div class="contest-form-row"><label for="new-player-2">Player 2</label>
-           <input id="new-player-2" class="cloud-input" type="text" autocomplete="name" value="${escapeHTML((S.newNames && S.newNames[1]) || '')}" oninput="S.newNames[1]=this.value"/></div>`
-        : '';
-    const showDataTextarea = dataMode==='import' || dataMode==='export';
-    const eraseFields = dataMode==='erase-confirm'
-      ? `<div class="erase-confirm-copy">Erase local data for ${escapeHTML(S.clearConfirm.names[0] || 'Player 1')} vs ${escapeHTML(S.clearConfirm.names[1] || 'Player 2')}?<br/>The server copy remains.</div>`
-      : '';
+    const optionsTab = S.optionsTab || 'players';
+    const defaultContest = currentKey===getContestKey(['Host','Guest']);
+    const contestTitle = S.names[0] && S.names[1]
+      ? `${escapeHTML(S.names[0])} vs ${escapeHTML(S.names[1])}`
+      : 'Select a contest';
+    const sheetStatus = `<div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
+      <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}</div>
+      <button class="status-icon" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</button>
+    </div>`;
+    let panel = '';
+    let panelAction = '';
+    if(optionsTab==='players'){
+      panel = `
+        <div class="contest-list-layout">
+          <div class="contest-list" aria-label="Contests">${contestOptions}</div>
+          <div class="contest-buttons">
+            <button type="button" class="action-btn" aria-label="Add contest" onclick="beginPlayerEntry()">+</button>
+            <button type="button" class="action-btn danger" aria-label="Remove contest" onclick="clearScores()" ${defaultContest || !currentKey?'disabled':''}>-</button>
+          </div>
+        </div>
+        ${dataMode==='new-contest' ? `
+          <div><div class="contest-form-row"><label for="new-player-1">Player 1</label><input id="new-player-1" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[0]) || '')}" oninput="S.newNames[0]=this.value"/></div>
+          <div class="contest-form-row"><label for="new-player-2">Player 2</label><input id="new-player-2" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[1]) || '')}" oninput="S.newNames[1]=this.value"/></div></div>
+          <div class="data-actions"><button class="action-btn primary" onclick="createContestFromData()">Add</button><button class="action-btn" onclick="cancelNewContest()">Cancel</button></div>
+        ` : ''}
+        ${dataMode==='cloud-download' ? `
+          <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+          <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>
+          <div class="data-actions"><button class="action-btn primary" onclick="downloadCloudContest()">Download</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button></div>
+        ` : ''}
+        ${dataMode==='erase-confirm' && S.clearConfirm ? `
+          <div class="erase-confirm-copy">Erase local data for ${S.clearConfirm.names.map(escapeHTML).join(' vs ')}? The server copy remains.</div>
+          <div class="data-actions"><button class="action-btn" onclick="cancelClearConfirmation()">Cancel</button><button class="action-btn danger" onclick="performClearScores()">Erase</button></div>
+        ` : ''}`;
+    }else if(optionsTab==='cloud'){
+      panel = `
+        <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+        <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>`;
+      panelAction = `<button class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}">${S.backupEnabled?'Disable':'Enable'}</button>`;
+    }else if(optionsTab==='options'){
+      panel = `<div class="property-options">
+        <label><input id="dark-enabled" type="checkbox" ${S.theme==='dark'?'checked':''} onchange="toggleDarkMode(this.checked)"/> Dark</label>
+        <label><input id="alternate-enabled" type="checkbox" ${S.alternate?'checked':''} onchange="toggleAlternate(this.checked)"/> First player indicator</label>
+        <label for="target-score">Max <input id="target-score" class="cloud-input" type="number" value="${S.target}" min="25" max="500" step="25" onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/></label>
+      </div>`;
+    }else if(optionsTab==='data'){
+      panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
+        `;
+      panelAction = `<button class="action-btn primary" onclick="doImport()">Import</button>`;
+    }
     content = `
-      <section class="opt-section parameters">
-        <div class="opt-label opt-heading parameter-header">
-          <span class="parameter-title">PARAMETERS</span>
-        </div>
-        <div class="parameter-row">
-          <label for="player-select">Players</label>
-          <select id="player-select" class="player-select" aria-label="Players" onchange="handleContestChange(this.value)">
-            <option value="__NEW__" ${S.showNewContestInputs ? 'selected' : ''}>New...</option>
-            <option value="__DOWNLOAD__">Download...</option>
-            ${contestOptions}
-          </select>
-        </div>
-        <div class="parameter-row option-row">
-          <span>Options</span>
-          <div class="option-pills">
-            <label class="option-pill"><input id="cloud-enabled" type="checkbox" ${S.backupEnabled?'checked':''} onchange="setBackupEnabled(this.checked)"/>Cloud</label>
-            <label class="option-pill"><input id="dark-enabled" type="checkbox" ${darkMode?'checked':''} onchange="toggleDarkMode(this.checked)"/>Dark</label>
-            <label class="option-pill top-score-pill">
-              <span>Max</span>
-              <input id="target-score" type="number" value="${S.target}" min="25" max="500" step="25" onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/>
-            </label>
-          </div>
-        </div>
-        <div class="parameter-row score-row">
-          <span>Scores</span>
-          <div class="data-action-row">
-            <button class="action-btn ${dataMode==='import'?'primary':''}" onclick="${dataMode==='import'?'doImport()':'openImport()'}">${dataMode==='import'?'Import':'Import'}</button>
-            <button class="action-btn" onclick="copyExport()">Export</button>
-            <button class="action-btn danger" onclick="clearScores()">Erase</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="opt-section data-panel">
-        ${eraseFields || cloudFields || (showDataTextarea ? `
-          <label class="opt-label" for="options-data">${escapeHTML(dataConfig.label)}</label>
-          <textarea id="options-data" class="export-area" placeholder="${escapeHTML(dataConfig.placeholder)}" ${dataMode==='export'?'readonly':''} oninput="S.optionsDataText=this.value;save()">${escapeHTML(S.optionsDataText || '')}</textarea>
-        ` : '')}
-        ${dataActions ? `<div class="data-actions">${dataActions}</div>` : ''}
-      </section>
+      <div class="options-heading">${contestTitle}</div>
+      <div class="options-tabs" role="tablist" aria-label="Options">
+        ${['players','cloud','options','data'].map(tab =>
+          `<button class="options-tab ${optionsTab===tab?'active':''}" role="tab" aria-selected="${optionsTab===tab}" onclick="setOptionsTab('${tab}')">${tab[0].toUpperCase()+tab.slice(1)}</button>`
+        ).join('')}
+      </div>
+      <section class="property-sheet">${panel}<div class="property-footer">${panelAction}</div></section>
+      ${sheetStatus}
     `;
   }
 
   const showStatusBarBottom = S.tab !== 0 && S.tab !== 1;
   const clearConfirm = S.tab === 2 && S.clearConfirm;
-  const statusHtml = S.tab === 2 ? `
-    <div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
-      <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">
-        ${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}
-      </div>
-      <div class="status-icon" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</div>
-    </div>
-  ` : (!showStatusBarBottom ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="status-icon">${statusIcon}</div></div>`);
+  const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="status-icon">${statusIcon}</div></div>`;
   appEl.innerHTML = `<div class="tab-content">${content}${statusHtml}</div><div class="tabbar">${tabbar}</div>`;
   const scoresHistory = appEl.querySelector('.stats-scores-history');
   if(scoresHistory) {
