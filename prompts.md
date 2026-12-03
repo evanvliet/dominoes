@@ -2358,3 +2358,47 @@ scroll on whole line display
 let font of names in title P vs E be small caps like Titles of boxes on Status page
 
 
+#### n112
+n112
+
+On bottom of web page: Options -> Settings 
+Scores Stats Settings
+
+On Settings page:
+
+use same caps font GAMES WON on stats tab for the tab headings:
+Players  Cloud  Options  data
+
+Players:
+move add dialog to bottom of panel
+decrease player font - match Cloud panel
+data: more room for scores
+
+Options: 
+change font - match Cloud panel
+
+line text vertically:
+__ Dark
+__ First ..
+50 
+
+Data:
+expand scores table to use space down to Import
+
+#### n113
+n113
+
+not clearly specified, but like:
+
+Settings:
+
+Options:
+
+line text vertically:
+
+    __ Dark
+    __ First ..
+    50 Max
+
+and space equally vertically (now the Max line takes more vertical space
+
