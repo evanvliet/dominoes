@@ -339,7 +339,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.0.26g';
+const APP_VERSION = 'v2.0.27g';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -354,6 +354,8 @@ const GAME_HISTORY = 5;
 let pendingSyncPromise = null;
 let statsYearAnimationTimer = null;
 let optionsDataSnapTimer = null;
+let startupLoading = true;
+let startupVersionCheck = false;
 
 function withContestLock(contest, callback){
   if(navigator.locks && navigator.locks.request){
@@ -507,6 +509,8 @@ const S={
   lastGameEndStatus:'',
   clearConfirm:null,
   backupEnabled:false,
+  cloudSyncDiagnostic:null,
+  cloudSyncDiagnosticContest:'',
   optionsDataMode:'empty',
   optionsDataText:'',
   optionsDataDirty:false,
@@ -842,10 +846,7 @@ async function downloadCloudContest(){
   setStatus('Downloading scores...',0);
   try{
     const query=`?sheet=${encodeURIComponent(sheetName)}`;
-    const response=await fetch(`${CLOUD_API_URL}${query}`,{mode:'cors',cache:'no-store'});
-    if(!response.ok) throw new Error(`Download failed (${response.status})`);
-    const result=await response.json();
-    if(result.status!=='success') throw new Error(result.message || 'Download failed');
+    const result=await cloudRequest('download cloud contest',`${CLOUD_API_URL}${query}`,{mode:'cors',cache:'no-store'});
     const names=normalizeContestNames(result.names);
     if(names.length!==2) throw new Error('The score sheet does not contain two player names');
     const contest=getContestKey(names);
@@ -896,7 +897,8 @@ async function downloadCloudContest(){
       setStatus(`Kept server scores for ${conflictCount} conflicting timestamp${conflictCount===1?'':'s'}.`,7000,'error');
     }
   }catch(error){
-    setStatus(`Could not download cloud contest: ${error.message || error}`,7000,'error');
+    const diagnostic=saveCloudSyncDiagnostic(error,activeContest,getBackupConfig(activeContest),'download cloud contest');
+    setStatus(`Cloud ${diagnostic.operation} failed${diagnostic.httpStatus?` (HTTP ${diagnostic.httpStatus})`:''}. Copy diagnostics in Cloud settings for details.`,7000,'error');
   }
 }
 
@@ -954,6 +956,102 @@ async function fetchScriptVersion(){
   }
   save();
   render();
+}
+
+function cloudRequestError(operation, startedAt, httpStatus, message){
+  const error=new Error(message);
+  error.cloudDiagnostic={
+    operation,
+    elapsedMs:Math.max(0,Date.now()-startedAt),
+    httpStatus,
+    message
+  };
+  return error;
+}
+
+async function cloudRequest(operation, url, options){
+  const startedAt=Date.now();
+  let response;
+  try{
+    response=await fetch(url,options);
+  }catch(error){
+    throw cloudRequestError(operation,startedAt,null,error.message || String(error));
+  }
+
+  let result;
+  try{
+    result=await response.json();
+  }catch(error){
+    const statusMessage=response.ok ? '' : `HTTP ${response.status}; `;
+    throw cloudRequestError(operation,startedAt,response.status,`${statusMessage}invalid JSON response: ${error.message || error}`);
+  }
+  if(!result || typeof result!=='object'){
+    throw cloudRequestError(operation,startedAt,response.status,'The server returned an invalid response.');
+  }
+  if(!response.ok){
+    throw cloudRequestError(operation,startedAt,response.status,result.message || `HTTP ${response.status}`);
+  }
+  if(result.status!=='success'){
+    throw cloudRequestError(operation,startedAt,response.status,result.message || 'The server reported an unsuccessful response.');
+  }
+  return result;
+}
+
+function saveCloudSyncDiagnostic(error, contestKey, config, fallbackOperation){
+  const requestDiagnostic=error && error.cloudDiagnostic || {};
+  const secret=String(config && config.sheetName || '');
+  const redact=value=>{
+    let message=String(value || 'Unknown error');
+    if(secret){
+      message=message.split(secret).join('[redacted]');
+      message=message.split(encodeURIComponent(secret)).join('[redacted]');
+    }
+    return message;
+  };
+  const diagnostic={
+    appVersion:APP_VERSION,
+    scriptVersion:String(config && config.scriptVersion || ''),
+    occurredAt:new Date().toISOString(),
+    operation:String(requestDiagnostic.operation || fallbackOperation || 'cloud sync'),
+    elapsedMs:Number.isFinite(requestDiagnostic.elapsedMs) ? requestDiagnostic.elapsedMs : null,
+    httpStatus:Number.isFinite(requestDiagnostic.httpStatus) ? requestDiagnostic.httpStatus : null,
+    message:redact(requestDiagnostic.message || (error && error.message))
+  };
+  S.cloudSyncDiagnostic=diagnostic;
+  S.cloudSyncDiagnosticContest=contestKey;
+  console.error('Cloud sync failed',diagnostic);
+  return diagnostic;
+}
+
+function reportCloudSyncFailure(error, contestKey, config, fallbackOperation){
+  const diagnostic=saveCloudSyncDiagnostic(error,contestKey,config,fallbackOperation);
+  if(getContestKey(S.names)!==contestKey) return;
+  const status=diagnostic.httpStatus ? ` (HTTP ${diagnostic.httpStatus})` : '';
+  setStatus(`Cloud ${diagnostic.operation} failed${status}. Copy diagnostics in Cloud settings for details.`,7000,'error');
+}
+
+async function copyCloudDiagnostics(){
+  if(!S.cloudSyncDiagnostic || S.cloudSyncDiagnosticContest!==getContestKey(S.names)) return;
+  const text=JSON.stringify(S.cloudSyncDiagnostic,null,2);
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+    }else{
+      const field=document.createElement('textarea');
+      field.value=text;
+      field.setAttribute('readonly','');
+      field.style.position='fixed';
+      field.style.opacity='0';
+      document.body.appendChild(field);
+      field.select();
+      const copied=document.execCommand('copy');
+      field.remove();
+      if(!copied) throw new Error('Clipboard copy was not permitted.');
+    }
+    setStatus('Sync diagnostics copied. The backup ID is not included.',4000,'status');
+  }catch(error){
+    setStatus('Could not copy diagnostics. Check browser clipboard permissions.',5000,'error');
+  }
 }
 
 function formatIsoDate(d = new Date()) {
@@ -1036,19 +1134,17 @@ async function syncPendingGamesOnce(){
       if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
       try{
         const names=Array.isArray(game.names) ? game.names : S.names;
-        const response=await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+        const result=await cloudRequest('upload pending score',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
           mode:'append',sheet:config.sheetName,names,
           date:game.date,p1_score:game.p1_score,p2_score:game.p2_score,
           scorekeeper:game.scorekeeper || config.scorekeeper || names[0]
         })});
-        const result=await response.json();
-        if(result.status!=='success') throw new Error(result.message || 'Cloud upload failed');
         writePendingGames(readPendingGames().filter(item => !(item.contest === game.contest && gameKey(item) === gameKey(game))));
         if(Number(result.conflicts || 0) > 0 && game.contest === getContestKey(S.names)){
           setStatus('A different score already exists on the server for this minute; the server score is kept.',7000,'error');
         }
       }catch(e){
-        if(game.contest === getContestKey(S.names)) setStatus(`Cloud upload failed: ${e.message || e}`,7000,'error');
+        reportCloudSyncFailure(e,game.contest,config,'upload pending score');
       }
     });
   }
@@ -1066,16 +1162,13 @@ function buildImportTextFromGames(games, names) {
   return lines.join('\n');
 }
 
-async function loadCloudGamesForContest(names = S.names) {
+async function loadCloudGamesForContest(names = S.names, operation='download cloud scores') {
   const contestKey = getContestKey(names);
   const config=getBackupConfig(contestKey);
   const url = getBackupUrl(contestKey);
   if (!config.enabled || !url || !config.sheetName) return null;
   const query=`?sheet=${encodeURIComponent(config.sheetName)}`;
-  const response = await fetch(`${url}${query}`,{mode:'cors', cache:'no-store'});
-  if(!response.ok) throw new Error(`Cloud fetch failed (${response.status})`);
-  const result = await response.json();
-  if (result.status !== 'success') throw new Error(result.message || 'Cloud import failed');
+  const result=await cloudRequest(operation,`${url}${query}`,{mode:'cors',cache:'no-store'});
   return (result.games || []).map(game => {
     const scores = [Number(game.p1_score || 0), Number(game.p2_score || 0)];
     const normalizedDate = normalizeGameDate(game.date);
@@ -1103,7 +1196,7 @@ async function syncContestFromCloud(names){
       if(clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
       const currentConfig=getBackupConfig(contestKey);
       if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
-      const cloudGames = await loadCloudGamesForContest(contestNames);
+      const cloudGames = await loadCloudGamesForContest(contestNames,'download cloud scores');
       if(!cloudGames || clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
 
       const current = S.contests[contestKey];
@@ -1127,7 +1220,7 @@ async function syncContestFromCloud(names){
       render();
 
       if(toUpload.length){
-        const response = await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+        const result=await cloudRequest('upload local scores',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
           mode:'append',
           sheet: config.sheetName,
           names: contestNames,
@@ -1136,12 +1229,9 @@ async function syncContestFromCloud(names){
             return {date: gameKey(game), p1_score: scores[0], p2_score: scores[1], scorekeeper:game.scorekeeper || config.scorekeeper || contestNames[0]};
           })
         })});
-        if(!response.ok) throw new Error(`Cloud upload failed (${response.status})`);
-        const result = await response.json();
-        if(result.status !== 'success') throw new Error(result.message || 'Cloud upload failed');
         uploadConflicts=Number(result.conflicts || 0);
         if(uploadConflicts > 0){
-          const latestCloudGames=await loadCloudGamesForContest(contestNames);
+          const latestCloudGames=await loadCloudGamesForContest(contestNames,'refresh cloud scores');
           if(latestCloudGames){
             const refreshed=mergeCloudAndLocal(latestCloudGames, merged);
             if(current) current.pastGames=refreshed;
@@ -1163,13 +1253,22 @@ async function syncContestFromCloud(names){
       }
     });
   }catch(error){
-    if(getContestKey(S.names) === contestKey)     setStatus(`Cloud sync failed: ${error.message || error}`,7000,'error');
+    reportCloudSyncFailure(error,contestKey,config,'download cloud scores');
   }
 }
 
 async function syncActiveContest(){
   await syncPendingGames();
   await syncContestFromCloud(S.names);
+}
+
+function scheduleStartupCloudWork(){
+  if(!S.backupEnabled) return;
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(!S.backupEnabled) return;
+    if(startupVersionCheck) fetchScriptVersion();
+    syncActiveContest();
+  },0));
 }
 
 function openImport(){
@@ -1343,7 +1442,7 @@ function load(){
     S.scriptVersion=backupConfig.scriptVersion;
     S.cloudSheetName=backupConfig.sheetName;
     S.cloudScorekeeper=backupConfig.scorekeeper;
-    if (backupConfig.url && backupConfig.enabled) fetchScriptVersion();
+    startupVersionCheck = Boolean(backupConfig.url && backupConfig.enabled);
     if(repairedGameWinners) save();
   }catch(e){}
 }
@@ -2131,17 +2230,15 @@ async function appendContestDataToCloud(games, names, expectedEpoch) {
       scorekeeper:String(game.scorekeeper || config.scorekeeper || names[0])
     }));
     try {
-      const response = await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+      const result=await cloudRequest('upload imported scores',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
         mode:'append',sheet:config.sheetName,names:[...names],games:payloadGames
       })});
-      if(!response.ok) throw new Error(`Cloud sync failed (${response.status})`);
-      const result = await response.json();
-      if(result.status !== 'success') throw new Error(result.message || 'Cloud sync failed');
       if(Number(result.conflicts || 0) > 0 && contest===getContestKey(S.names)){
         setStatus(`Cloud kept its existing score for ${result.conflicts} timestamp conflict${Number(result.conflicts)===1?'':'s'}.`,7000,'error');
       }
       return {ok:true,conflicts:Number(result.conflicts || 0)};
     } catch (e) {
+      saveCloudSyncDiagnostic(e,contest,config,'upload imported scores');
       const pending = readPendingGames();
       payloadGames.forEach(game => {
         const pendingGame = {...game,contest,names:[...names]};
@@ -2421,7 +2518,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
   applyTheme();
   save();
   render();
-  if(S.backupEnabled) syncActiveContest();
+  if(S.backupEnabled && !startupLoading) syncActiveContest();
 }
 
 function setOptionsTab(tab){
@@ -2925,7 +3022,8 @@ function render(){
       panel = `
         <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
         <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>`;
-      panelAction = `<button class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}">${S.backupEnabled?'Disable':'Enable'}</button>`;
+      const hasCloudDiagnostic=S.cloudSyncDiagnostic && S.cloudSyncDiagnosticContest===currentKey;
+      panelAction = `<div class="data-actions"><button class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}">${S.backupEnabled?'Disable':'Enable'}</button>${hasCloudDiagnostic?'<button class="action-btn" onclick="copyCloudDiagnostics()">Copy diagnostics</button>':''}</div>`;
     }else if(optionsTab==='options'){
       panel = `<div class="property-options">
         <label><input id="dark-enabled" type="checkbox" ${S.theme==='dark'?'checked':''} onchange="toggleDarkMode(this.checked)"/> Dark</label>
@@ -2977,7 +3075,7 @@ function render(){
 }
 
 load();
-if(S.backupEnabled) syncActiveContest();
+startupLoading=false;
 document.addEventListener('keydown', event => {
   const target = event.target;
   const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
@@ -3026,6 +3124,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 render();
+scheduleStartupCloudWork();
 </script>
 </body>
 </html>

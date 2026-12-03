@@ -135,4 +135,42 @@ test('cloud upload failure retains scores for retry', async () => {
   );
   assert.equal(result.ok, false);
   assert.equal(context.readPendingGames().length, 1);
+  assert.equal(state.cloudSyncDiagnostic.operation, 'upload imported scores');
+  assert.match(state.cloudSyncDiagnostic.message, /offline/);
+});
+
+test('cloud sync diagnostics include the failing request but redact the backup ID', async () => {
+  const { context, state } = createApp(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ status: 'error', message: 'Access denied for private-backup' })
+  }));
+  context.setBackupConfig('Host vs Guest', { sheetName: 'private-backup', enabled: true });
+
+  await context.syncContestFromCloud(state.names);
+
+  assert.equal(state.cloudSyncDiagnostic.operation, 'download cloud scores');
+  assert.equal(state.cloudSyncDiagnostic.httpStatus, 403);
+  assert.match(state.status, /HTTP 403/);
+  assert.doesNotMatch(JSON.stringify(state.cloudSyncDiagnostic), /private-backup/);
+});
+
+test('startup cloud work waits until after a paint and a queued task', () => {
+  const { context, state } = createApp();
+  const frames = [];
+  const tasks = [];
+  const calls = [];
+  context.requestAnimationFrame = callback => frames.push(callback);
+  context.setTimeout = callback => tasks.push(callback);
+  context.fetchScriptVersion = () => calls.push('version');
+  context.syncActiveContest = () => calls.push('sync');
+  vm.runInContext('startupVersionCheck = true', context);
+  state.backupEnabled = true;
+
+  context.scheduleStartupCloudWork();
+  assert.deepEqual(calls, []);
+  frames.shift()();
+  assert.deepEqual(calls, []);
+  tasks.shift()();
+  assert.deepEqual(calls, ['version', 'sync']);
 });

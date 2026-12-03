@@ -1,0 +1,7 @@
+n114
+
+two issues:
+
+slow startup, someway to put any cloud sync other delay on a separate thread or otherwise make scores tab show up quickly
+
+host / guest getting failed sync. how best to debug?
