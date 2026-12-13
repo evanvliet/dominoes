@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="domino.svg">
 <link rel="apple-touch-icon" href="domino.svg">
 <link rel="manifest" href="manifest.json">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
 <title>Dominoes Scorer</title>
 
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -55,6 +55,8 @@
 html,body{height:100%;background:var(--color-background-tertiary);font-family:var(--font-sans);}
 .app{max-width:430px;margin:0 auto;display:flex;flex-direction:column;height:100%;height:100dvh;}
 .tab-content{flex:1;overflow-y:auto;padding:10px 10px 4px;-webkit-overflow-scrolling:touch;}
+.app[data-tab="0"] .tab-content{display:flex;flex-direction:column;}
+.app[data-tab="2"] .tab-content{display:flex;flex-direction:column;}
 .tabbar{
   display:flex;
   background:var(--color-background-primary);
@@ -68,45 +70,63 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 
 /* numpad */
 .numpad-wrap{background:var(--color-background-primary);border-radius:var(--border-radius-lg);border:0.5px solid var(--color-border-tertiary);padding:8px;margin-bottom:8px;}
-.display-bar{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 14px;text-align:right;font-size:30px;font-weight:500;color:var(--color-text-primary);margin-bottom:6px;min-height:54px;display:flex;align-items:center;justify-content:flex-end;letter-spacing:2px;}
+.display-bar{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 14px;text-align:right;font-size:30px;font-weight:500;color:var(--color-text-primary);margin:8px 0 6px;min-height:54px;display:flex;align-items:center;justify-content:flex-end;letter-spacing:2px;}
+.display-bar.hidden-entry{display:none;}
 .display-bar.dim{color:var(--color-text-tertiary);}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
-.key{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:22px;font-weight:400;color:var(--color-text-primary);height:54px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:background 0.1s,transform 0.08s;}
+.key{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:36px;font-weight:400;color:var(--color-text-primary);height:60px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:background 0.1s,transform 0.08s;}
 .key:active{background:var(--color-border-tertiary);transform:scale(0.95);}
 .key.del{font-size:18px;color:var(--color-text-secondary);}
 .key.disabled{background:var(--color-background-secondary);color:var(--color-text-tertiary);cursor:default;}
-.status-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:8px 12px;margin:8px 0;min-height:118px;}
-.status-text{font-size:15px;color:var(--color-text-secondary);line-height:1.35;flex:1;font-weight:400;}
+.domino-key.disabled img{opacity:0.4;}
+.status-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:7px 8px;margin:8px 0;min-height:64px;}
+.status-text{font-size:18px;color:var(--color-text-secondary);line-height:1.35;flex:1;min-width:0;overflow:hidden;font-weight:400;}
 .status-text.empty{color:transparent;}
+.score-status{height:auto;min-height:118px;max-height:none;flex:1 1 auto;align-items:stretch;overflow:hidden;}
+.score-status .status-text{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden;}
 .domino-icon{width:62px;height:44px;transform:rotate(90deg);display:block;}
 .domino-key{font-size:0;}
-.status-icon{width:26px;height:26px;font-size:20px;text-align:center;line-height:1.3;color:var(--color-text-secondary);align-self:flex-start;}
-.scard.select-starter{border:2px solid #1D9E75;box-shadow:0 0 0 1px rgba(29,158,117,0.12);}
+.status-icon{width:18px;height:18px;min-width:18px;font-size:12px;text-align:center;line-height:1;color:var(--color-text-tertiary);align-self:flex-start;display:flex;align-items:center;justify-content:center;border:0.5px solid var(--color-border-tertiary);border-radius:50%;background:transparent;padding:0;flex-shrink:0;}
 
 /* scorecards */
-.scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;min-height:92px;}
-.scard{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:7px 7px 6px;text-align:center;cursor:pointer;position:relative;user-select:none;min-height:74px;display:flex;flex-direction:column;justify-content:center;align-items:center;}
+.scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;min-height:92px;flex:0 0 auto;}
+.scard{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:7px 7px 6px;text-align:center;cursor:pointer;position:relative;user-select:none;min-height:74px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;}
 .scard:active{transform:scale(0.97);}
 .scard.pending-setup{border:2.5px solid var(--color-border-secondary);}
-.scard.first-player{border:2px solid #1D9E75;box-shadow:inset 0 0 0 1px rgba(29,158,117,0.15);}
-.scard .pname{font-size:14px;color:var(--color-text-secondary);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.scard .pname{font-size:22px;line-height:26px;height:26px;color:var(--color-text-secondary);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.scard .score-total{height:15px;line-height:15px;}
 .scard .first-player-indicator{display:none;}
 .score-pair{display:flex;align-items:baseline;justify-content:center;}
 .score-hand{font-size:16px;font-weight:500;color:#1D9E75;line-height:1;}
 .score-slash{font-size:15px;font-weight:300;color:var(--color-text-tertiary);margin:0 3px;line-height:1;}
-.score-total{font-size:22px;font-weight:500;color:var(--color-text-primary);line-height:1;}
+.score-total{font-size:15px;font-weight:500;color:var(--color-text-primary);line-height:1;}
 .score-labels{display:flex;justify-content:center;margin-top:2px;}
 .score-lbl-hand{font-size:8px;color:#1D9E75;width:24px;text-align:right;}
 .score-lbl-sep{font-size:8px;color:transparent;margin:0 3px;}
 .score-lbl-tot{font-size:8px;color:var(--color-text-tertiary);width:24px;text-align:left;}
 
 .stats-grid{display:grid;gap:9px;margin-top:10px;}
-.stats-box{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:14px;cursor:pointer;min-height:132px;display:flex;flex-direction:column;justify-content:center;transition:box-shadow 0.2s,transform 0.2s;}
+.stats-year-filter{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:8px;}
+.stats-year-filter button{width:42px;height:40px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font:inherit;font-size:20px;cursor:pointer;}
+.stats-year-filter button:disabled{opacity:0.4;cursor:default;}
+.stats-year-filter input{width:112px;height:40px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font:inherit;font-size:18px;text-align:center;}
+.stats-year-error{font-size:18px;color:#D85A30;text-align:center;}
+.stats-box{height:164px;min-height:164px;box-sizing:border-box;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:14px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;transition:box-shadow 0.2s,transform 0.2s;}
 .stats-box:hover{box-shadow:0 4px 10px rgba(0,0,0,0.08);transform:translateY(-1px);}
-.stats-box-title{font-size:12px;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:left;}
+.stats-box-title{font-size:12px;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.06em;margin:0 0 10px;text-align:left;flex:0 0 auto;}
+.stats-card-content{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;width:100%;}
 .stats-box-value{font-size:28px;font-weight:700;color:var(--color-text-primary);text-align:center;line-height:1.1;margin-bottom:6px;}
 .stats-box-label{font-size:13px;color:var(--color-text-secondary);text-align:center;}
 .stats-box-detail{font-size:12px;color:var(--color-text-tertiary);text-align:center;}
+.stats-recent{width:100%;font-family:monospace;font-size:11px;line-height:1.2;overflow:hidden;}
+.stats-recent-row{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;gap:4px;white-space:nowrap;color:var(--color-text-primary);}
+.stats-recent-row span:first-child{overflow:hidden;text-overflow:clip;}
+.stats-recent-head{color:var(--color-text-secondary);border-bottom:0.5px solid var(--color-border-tertiary);padding-bottom:3px;margin-bottom:3px;}
+.stats-recent-row span:not(:first-child){text-align:right;overflow:hidden;}
+.stats-scores-history{display:flex;flex:1;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;min-height:0;font-size:11px;line-height:1.25;}
+.stats-scores-history{scrollbar-width:none;-ms-overflow-style:none;}
+.stats-scores-history::-webkit-scrollbar{display:none;}
+.stats-scores-history .stats-recent-head{position:sticky;top:0;background:var(--color-background-primary);}
 
 .setup-hint{background:#E1F5EE;border:0.5px solid #9FE1CB;border-radius:var(--border-radius-md);padding:10px 15px;font-size:14px;color:#0F6E56;text-align:center;margin-bottom:12px;line-height:1.6;}
 
@@ -124,16 +144,25 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .pts-input{width:60px;font-size:14px;font-weight:500;color:#1D9E75;border:1.5px solid #1D9E75;border-radius:5px;padding:3px 6px;background:var(--color-background-primary);color:#1D9E75;outline:none;font-family:inherit;}
 
 /* mini history */
-.hist-mini{flex:1;overflow:hidden;height:98px;min-height:98px;max-height:98px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;position:relative;contain:paint layout;}
-.hist-mini-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-text-secondary);min-height:22px;max-height:22px;height:22px;opacity:1;transform:translateY(0);will-change:transform,opacity,max-height,margin;transition:transform 0.28s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease-out,max-height 0.28s cubic-bezier(0.16,1,0.3,1),min-height 0.28s cubic-bezier(0.16,1,0.3,1),height 0.28s cubic-bezier(0.16,1,0.3,1),margin 0.28s cubic-bezier(0.16,1,0.3,1),padding 0.28s cubic-bezier(0.16,1,0.3,1);}
+.hist-mini{flex:1 1 auto;overflow-y:auto;height:100%;min-height:0;max-height:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:3px;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;-ms-overflow-style:none;}
+.hist-mini::-webkit-scrollbar{display:none;}
+.hist-mini-row{display:grid;grid-template-columns:20px 38px minmax(0,1fr);align-items:center;gap:8px;font-size:14px;color:var(--color-text-secondary);min-height:22px;max-height:22px;height:22px;opacity:1;transform:translateY(0);will-change:transform,opacity,max-height,margin;transition:transform 0.28s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease-out,max-height 0.28s cubic-bezier(0.16,1,0.3,1),min-height 0.28s cubic-bezier(0.16,1,0.3,1),height 0.28s cubic-bezier(0.16,1,0.3,1),margin 0.28s cubic-bezier(0.16,1,0.3,1),padding 0.28s cubic-bezier(0.16,1,0.3,1);}
 .hist-mini-row.entering{transform:translateY(18px);opacity:0;max-height:22px;min-height:22px;}
 .hist-mini-row.enter-active{transform:translateY(0);opacity:1;max-height:22px;min-height:22px;}
 .hist-mini-row.exiting-top{transform:translateY(-20px);opacity:0;max-height:0 !important;min-height:0 !important;height:0 !important;margin-top:-3px !important;margin-bottom:0 !important;padding:0 !important;pointer-events:none;}
 .hist-mini-row.removing{transform:translateX(24px);opacity:0;max-height:0 !important;min-height:0 !important;height:0 !important;margin-top:-3px !important;margin-bottom:0 !important;padding:0 !important;pointer-events:none;}
-.hist-mini-x{color:#D85A30;font-size:12px;cursor:pointer;padding:2px 5px;border-radius:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.1s;}
+.hist-mini-x{color:#D85A30;font-size:14px;cursor:pointer;padding:2px 5px;border:0;background:none;font:inherit;border-radius:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.1s;}
 .hist-mini-x:active{background:rgba(216,90,48,0.15);transform:scale(0.88);}
-.hist-mini-pts{font-weight:600;color:var(--color-text-primary);min-width:24px;text-align:right;font-variant-numeric:tabular-nums;}
+.hist-mini-old{color:var(--color-text-primary);font-size:14px;line-height:1;text-align:center;width:20px;}
+.hist-mini-pts{font-weight:600;color:var(--color-text-primary);min-width:24px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;}
 .hist-mini-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hist-mini-icon{width:20px;height:16px;object-fit:contain;transform:none;flex:0 0 20px;}
+.hist-mini-pair{font-weight:600;color:var(--color-text-primary);min-width:38px;text-align:right;font-variant-numeric:tabular-nums;}
+.hist-mini-label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.scard.first-player::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#1D9E75;}
+.scard.select-starter::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#1D9E75;}
+.scard.winner-flash::before{content:'';position:absolute;top:50%;left:50%;width:86px;height:86px;margin:-43px 0 0 -43px;border:2px solid #1D9E75;border-radius:50%;pointer-events:none;animation:winner-circle-flash 0.45s ease-out 3;}
+@keyframes winner-circle-flash{0%{opacity:0;transform:scale(0.88)}45%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 
 .stats-box-data{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
 .stats-box-row{font-size:14px;font-weight:600;color:var(--color-text-primary);display:flex;justify-content:center;gap:12px;align-items:center;width:100%;}
@@ -164,7 +193,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .opt-row{display:flex;align-items:center;gap:11px;margin-bottom:10px;}
 .opt-row:last-child{margin-bottom:0;}
 .opt-row label{font-size:14px;color:var(--color-text-secondary);width:88px;flex-shrink:0;}
-.opt-row input[type=text]{flex:1;font-size:15px;font-weight:500;padding:7px 11px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font-family:inherit;}
+.opt-row input[type=text],.opt-row input[type=url]{flex:1;font-size:15px;font-weight:500;padding:7px 11px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font-family:inherit;}
 .opt-row input[type=number]{width:88px;height:40px;font-size:15px;padding:7px 11px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font-family:inherit;}
 .action-btn{width:100%;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:14px;color:var(--color-text-primary);padding:10px;cursor:pointer;text-align:center;margin-bottom:9px;display:block;font-family:inherit;}
 .action-btn:last-child{margin-bottom:0;}
@@ -182,7 +211,8 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
   .chart-container{margin-top:12px;padding:8px;}
   .chart-title{margin-bottom:8px;font-size:11px;}
   .status-bar{min-height:118px;padding:8px 10px;}
-  .hist-mini{height:98px;min-height:98px;gap:3px;}
+  .score-status{height:auto;min-height:118px;max-height:none;}
+  .hist-mini{height:100%;max-height:100%;min-height:0;gap:3px;}
   .hist-mini-row{gap:6px;font-size:12.5px;height:22px;min-height:22px;}
   .radio-group label{min-height:36px;padding:6px 4px;}
   .action-btn{padding:8px;font-size:13px;margin-bottom:8px;}
@@ -193,10 +223,10 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 @media (max-width: 375px) {
   .scoreboard{gap:6px;}
   .scard{padding:7px 6px 6px;min-height:76px;}
-  .scard .pname{font-size:14px;}
-  .score-total{font-size:22px;}
+  .score-total{font-size:14px;}
   .status-bar{min-height:116px;padding:7px 8px;}
-  .hist-mini{height:96px;min-height:96px;gap:2px;}
+  .score-status{height:auto;min-height:116px;max-height:none;}
+  .hist-mini{height:100%;max-height:100%;min-height:0;gap:2px;}
   .hist-mini-row{font-size:12px;height:21px;min-height:21px;}
 }
 .copy-status{font-size:12px;color:#1D9E75;text-align:center;margin-top:5px;min-height:18px;}
@@ -212,14 +242,211 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .action-group .action-btn{flex:1;margin-bottom:0;border:none;background:none;font-size:13px;color:var(--color-text-secondary);padding:10px 0;border-radius:8px;font-weight:400;height:40px;min-height:40px;}
 .action-group .action-btn.highlight{background:var(--color-background-primary);color:var(--color-text-primary);box-shadow:0 1px 3px rgba(0,0,0,0.1);font-weight:700;}
 .action-group .action-btn:disabled{opacity:0.5;}
-.opt-heading{display:flex;align-items:center;justify-content:space-between;}
-.opt-version{font-size:11px;font-weight:400;color:var(--color-text-tertiary);letter-spacing:0;}
+.opt-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.opt-version{font-size:11px;font-weight:600;color:var(--color-text-tertiary);font-variant:normal;text-transform:none;letter-spacing:0;flex:1;text-align:right;white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-width:0;}
+.clear-confirm{display:block;min-height:auto;}
+.clear-confirm .status-text{display:flex;flex-direction:column;align-items:stretch;gap:10px;}
+.clear-confirm-actions{display:flex;gap:8px;justify-content:flex-end;}
+.clear-confirm-actions .action-btn{margin-bottom:0;flex:1;max-width:110px;}
+.backup-mode{flex:1;}
+.backup-mode .action-btn{min-width:0;}
+.data-panel{display:flex;flex-direction:column;gap:8px;height:210px;overflow:hidden;}
+@media (max-width: 375px) {.data-panel{height:180px;}}
+@media (max-width: 375px) {
+  .data-panel textarea.export-area{height:72px;font-size:12px;}
+  .data-panel .opt-label{margin-bottom:4px;}
+  .data-actions .action-btn{padding:7px 6px;}
+}
+.data-panel > *{flex-shrink:0;}
+.data-mode-label{font-size:12px;color:var(--color-text-secondary);}
+.data-actions{display:flex;gap:8px;}
+.data-actions .action-btn{margin:0;flex:1;}
+.data-panel textarea.export-area{height:96px;margin-top:0;font-size:13px;}
+.cloud-input{width:100%;height:40px;padding:7px 11px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font:inherit;font-size:15px;}
+.cloud-form-row,.contest-form-row{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:9px;}
+.cloud-form-row:last-child,.contest-form-row:last-child{margin-bottom:0;}
+.cloud-form-row label,.contest-form-row label{font-size:13px;color:var(--color-text-secondary);font-weight:600;}
+.erase-confirm-copy{font-size:14px;line-height:1.45;color:var(--color-text-primary);padding:8px 2px 4px;}
+.option-status{height:78px;min-height:78px;max-height:78px;}
+@media (max-width: 375px) {
+  .option-status{height:68px;min-height:68px;max-height:68px;}
+  .data-panel{height:200px;}
+  .data-actions{gap:5px;}
+  .data-actions .action-btn{height:36px;padding:6px 4px;font-size:12px;}
+}
+.option-status .status-text{overflow:visible;overflow-wrap:anywhere;}
+.option-status .status-text{font-size:13px;}
+.status-box-header{display:flex;align-items:center;gap:8px;margin-bottom:4px;min-height:18px;}
+.status-box-icon{width:14px;height:14px;min-width:14px;font-size:12px;line-height:1;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:var(--color-background-secondary);padding:0;margin-left:auto;}
+.status-label{display:inline-block;letter-spacing:0.08em;font-size:11px;margin:0;margin-right:auto;}
+.parameters{display:flex;flex-direction:column;gap:8px;}
+.parameters .opt-label{margin:0;}
+.parameter-row{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:8px;min-height:34px;color:var(--color-text-secondary);font-size:13px;}
+.parameter-row.cloud-row{grid-template-columns:105px 1fr auto;}
+.parameter-row .parameter-action{margin:0;text-align:left;padding:9px 11px;}
+.parameter-row .action-btn{width:auto;height:34px;min-height:34px;margin:0;padding:0 6px;}
+.parameter-row input[type=number]{width:100%;height:30px;padding:4px 8px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font:inherit;}
+.parameter-row input[type=checkbox]{width:18px;height:18px;accent-color:#1D9E75;justify-self:start;}
+.data-action-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:1px;}
+.data-action-row .action-btn{margin:0;padding:7px 8px;font-size:12px;}
+.inline-confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--color-text-secondary);}
+.inline-confirm .action-btn{width:auto;margin:0;padding:7px 10px;}
+.option-status{height:78px;min-height:78px;max-height:78px;padding:7px 8px;overflow-y:auto;margin:8px 0 0;flex:0 0 78px;}
+@media (max-width: 375px) {
+  .option-status{height:68px;min-height:68px;max-height:68px;}
+  .option-status{flex-basis:68px;}
+  .data-panel{height:200px;}
+  .data-actions{gap:5px;}
+  .data-actions .action-btn{height:36px;padding:6px 4px;font-size:12px;}
+}
+.option-status .clear-confirm-actions{margin-top:8px;}
+.option-status .clear-confirm-actions .action-btn{max-width:none;}
+.parameter-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;}
+.parameter-title{cursor:default;font-size:11px;letter-spacing:0.08em;color:var(--color-text-tertiary);font-weight:600;}
+.parameter-row.option-row{display:flex;align-items:center;gap:8px;}
+.parameter-row.option-row > span{flex:0 0 58px;}
+.option-pills{display:flex;align-items:center;gap:6px;flex:1;min-width:0;}
+.option-pill{display:flex;align-items:center;gap:5px;padding:5px 7px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font-size:11px;height:34px;min-height:34px;flex:1;min-width:0;}
+.option-pill input[type=checkbox]{width:14px;height:14px;accent-color:#1D9E75;margin:0;}
+.option-pill.top-score-pill{justify-content:space-between;padding-right:8px;}
+.option-pill.top-score-pill input{width:48px;height:24px;padding:3px 5px;border:0.5px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-background-primary);color:var(--color-text-primary);font:inherit;}
+.player-select{width:100%;height:34px;min-height:34px;padding:0 9px;border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);border:0.5px solid var(--color-border-tertiary);font:inherit;font-size:13px;}
+.options-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;background:var(--color-background-secondary);padding:3px;border-radius:var(--border-radius-md);}
+.options-tab{border:0;border-radius:8px;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;padding:8px 3px;cursor:pointer;}
+.options-tab.active{background:var(--color-background-primary);color:var(--color-text-primary);font-weight:600;}
+.property-sheet{height:400px;flex:0 0 400px;background:var(--color-background-primary);border-radius:var(--border-radius-lg);padding:14px;display:flex;flex-direction:column;gap:12px;}
+.options-heading{font-size:14px;font-weight:600;font-variant:small-caps;letter-spacing:0.04em;color:var(--color-text-primary);text-align:center;overflow-wrap:anywhere;margin-bottom:8px;flex-shrink:0;}
+.property-footer{display:flex;justify-content:flex-end;margin-top:auto;}
+.property-footer:empty{display:none;}
+.property-footer .action-btn{width:auto;min-width:100px;margin:0;}
+.contest-list-layout{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;flex:1;min-height:0;}
+.contest-list{display:flex;flex-direction:column;gap:3px;min-height:0;overflow-y:auto;background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:4px;}
+.contest-item{border:0;border-radius:8px;background:transparent;color:var(--color-text-primary);font:inherit;font-size:13px;text-align:left;padding:10px;overflow-wrap:anywhere;cursor:pointer;}
+.contest-item.selected{background:var(--color-background-primary);font-weight:600;}
+.contest-buttons{display:flex;flex-direction:column;gap:8px;}
+.contest-buttons .action-btn{margin:0;font-size:20px;padding:4px;}
+.player-entry{margin-top:auto;}
+.property-sheet .action-btn:disabled{opacity:0.4;cursor:default;}
+.property-sheet .cloud-form-row{grid-template-columns:95px minmax(0,1fr);}
+.property-options{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;padding:24px 12px 0;}
+.property-options label{display:flex;align-items:center;gap:10px;color:var(--color-text-primary);font-size:13px;}
+.property-options label[for="target-score"]{gap:18px;padding-left:29px;margin-top:-14px;}
+.property-options input[type=checkbox]{width:18px;height:18px;accent-color:#1D9E75;}
+.property-options input[type=number]{width:80px;}
+.property-sheet textarea.export-area{height:auto;flex:1;min-height:0;line-height:18px;padding:8px 9px;margin:0;color:var(--color-text-primary);}
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.0.5';
+const APP_VERSION = 'v2.0.27g';
+const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
+const BACKUP_URL_KEY = 'dom_backup_url';
+const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
+const BACKUP_CONFIG_KEY = 'dom_backup_config_v1';
+const BACKUP_CONFIG_MIGRATED_KEY = 'dom_backup_config_migrated_v1';
+const LAST_BACKUP_URL_KEY = 'dom_last_backup_url';
+const PENDING_SYNC_KEY = 'pending_sync_games_v2';
+const CLOUD_SYNC_PREFIX = 'dom_cloud_sync:';
+const CLEAR_EPOCH_PREFIX = 'dom_clear_epoch:';
+const CLOUD_RECENT_PREFIX = 'dom_recent_cloud_import:';
+const GAME_HISTORY = 5;
+let pendingSyncPromise = null;
+let statsYearAnimationTimer = null;
+let optionsDataSnapTimer = null;
+let startupLoading = true;
+let startupVersionCheck = false;
+
+function withContestLock(contest, callback){
+  if(navigator.locks && navigator.locks.request){
+    return navigator.locks.request(`dominoes:${contest}`, callback);
+  }
+  return callback();
+}
+
+function getClearEpoch(contest){
+  return Number(localStorage.getItem(CLEAR_EPOCH_PREFIX + contest) || 0);
+}
+
+function gameKey(game){
+  const date = normalizeGameDate(game.date || game.time || '').date;
+  return date;
+}
+
+function gameScores(game){
+  const scores = Array.isArray(game.scores) ? game.scores : [game.p1_score, game.p2_score];
+  return [Number(scores[0]), Number(scores[1])];
+}
+
+function gameWinnerIdx(game){
+  const [score1, score2] = gameScores(game);
+  if(Number.isFinite(score1) && Number.isFinite(score2)) return score1 >= score2 ? 0 : 1;
+  return game.winnerIdx === 1 ? 1 : 0;
+}
+
+function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
+  if(!Array.isArray(history)) history=[];
+  const knownKeys=new Set(history.filter(entry=>entry.kind==='game' && entry.gameKey).map(entry=>entry.gameKey));
+  const missing=(games || []).filter(game=>{
+    const key=gameKey(game);
+    if(knownKeys.has(key)) return false;
+    knownKeys.add(key);
+    return true;
+  }).sort((a,b)=>gameKey(a).localeCompare(gameKey(b)));
+  missing.forEach(game=>{
+    const scores=gameScores(game);
+    const winner=scores[0]===scores[1]?-1:gameWinnerIdx(game);
+    history.push({
+      id:`game:${gameKey(game)}`,
+      kind:'game',
+      gameKey:gameKey(game),
+      scores,
+      label:winner<0?'tied game':`${(game.names || names)[winner]} game`
+    });
+  });
+  if(missing.length && history===S.scoreHistory) S.shouldScrollHistory=true;
+  return history;
+}
+
+function truncateScoreHistory(history, records=[]){
+  if(!Array.isArray(history)) return [];
+  const gameEntries=history.filter(entry=>entry.kind==='game');
+  const keepGameIds=new Set(gameEntries.slice(-GAME_HISTORY).map(entry=>entry.id));
+  const liveIds=new Set((records || []).map(record=>record.id));
+  return history.filter(entry=>{
+    if(entry.kind==='game') return keepGameIds.has(entry.id);
+    if(entry.kind==='score' || entry.kind==='hand') return liveIds.has(entry.id);
+    return true;
+  });
+}
+
+function mergeGameLists(existing, incoming){
+  const seen = new Set();
+  return [...(existing || []), ...(incoming || [])].filter(game => {
+    const key = gameKey(game);
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a, b) => gameKey(a).localeCompare(gameKey(b)));
+}
+
+function mergeCloudAndLocal(cloudGames, localGames){
+  const cloudByTimestamp = new Map((cloudGames || []).map(game => [gameKey(game), game]));
+  const merged = [...cloudByTimestamp.values()];
+  (localGames || []).forEach(game => {
+    if(!cloudByTimestamp.has(gameKey(game))) merged.push(game);
+  });
+  return merged.sort((a, b) => gameKey(a).localeCompare(gameKey(b)));
+}
+
+function readStoredContestGames(contest){
+  try{
+    const stored = JSON.parse(localStorage.getItem(SK) || '{}');
+    const record = stored.contests && stored.contests[contest];
+    if(record && Array.isArray(record.pastGames)) return record.pastGames;
+    return getContestKey(stored.names || []) === contest ? (stored.pastGames || []) : [];
+  }catch(e){return [];}
+}
 
 function escapeHTML(str) {
   if (!str) return '';
@@ -233,7 +460,7 @@ function escapeHTML(str) {
     }[m];
   });
 }
-const SK='dom_v9';
+const SK='dom_v10';
 const S={
   names:['',''],
   contests:{},
@@ -241,6 +468,10 @@ const S={
   handScores:[0,0],
   display:'',
   records:[],
+  scoreHistory:[],
+  shouldScrollHistory:false,
+  scorekeeperName:'',
+  lastGameRecentScores:[],
   pastGames:[],
   target:50,
   gameOver:false,
@@ -257,10 +488,14 @@ const S={
   editingIdx:-1,
   status:'',
   statusUntil:0,
+  scriptVersion:'',
   helpMessage:'',
   helpTab:-1,
+  pendingScoreEntryId:null,
   highestDoublePlayer:-1,
   theme:'system',
+  alternate:true,
+  optionsTab:'players',
   showNewContestInputs:false,
   hideNewContestHelp:false,
   lastNames:['',''],
@@ -268,13 +503,811 @@ const S={
   statsBox1:0,
   statsBox2:0,
   statsBox3:0,
-  gameEndMessage:''
+  statsYear:'all',
+  statsYearError:'',
+  gameEndMessage:'',
+  lastGameEndStatus:'',
+  clearConfirm:null,
+  backupEnabled:false,
+  cloudSyncDiagnostic:null,
+  cloudSyncDiagnosticContest:'',
+  optionsDataMode:'empty',
+  optionsDataText:'',
+  optionsDataDirty:false,
+  cloudSheetName:'',
+  cloudScorekeeper:''
 };
 let LAST_STATUS_SET=0;
+// Final scores shown on the tiles after a game ends, until the next click anywhere.
+let END_SCORE_HOLD = null;
+let winnerFlashIdx=-1;
+let winnerFlashTimer=null;
+document.addEventListener('click', event => {
+  stopStatsYearAnimation();
+  if(S.tab===2 && S.clearConfirm){
+  }else if(S.tab===0){
+    if(S.phase==='start' && !event.target.closest('.scard')){
+      notifyStarterPrompt();
+    }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard')){
+      notifyHighDoublePrompt();
+    }
+  }
+  if(S.showFirstPlayer){
+    S.showFirstPlayer=false;
+    save();
+    if(S.tab===0) setTimeout(render,0);
+  }
+  if(!END_SCORE_HOLD) return;
+  END_SCORE_HOLD = null;
+  setTimeout(render, 0);
+}, true);
 
-function updateNewName(i,v){
-  S.newNames[i]=v;
+function readBackupConfigs(){
+  try{
+    const configs=JSON.parse(localStorage.getItem(BACKUP_CONFIG_KEY) || '{}');
+    return configs && typeof configs === 'object' && !Array.isArray(configs) ? configs : {};
+  }catch(error){
+    return {};
+  }
+}
+
+function legacyCloudSheetName(contest){
+  const name=String(contest || 'Contest')
+    .replace(/\|+/g,' vs ')
+    .replace(/!+/g,' vs ')
+    .replace(/[\\\/?*\[\]:]/g,'-')
+    .replace(/\s+/g,' ')
+    .trim();
+  return (name || 'Contest').substring(0,100);
+}
+
+function getBackupConfig(contest=getContestKey(S.names)){
+  const config=readBackupConfigs()[contest] || {};
+  const sheetName=String(config.sheetName || (config.url ? legacyCloudSheetName(contest) : ''));
+  const url=String(config.url || (sheetName ? CLOUD_API_URL : ''));
+  return {
+    url,
+    sheetName,
+    enabled:config.enabled === true && Boolean(sheetName),
+    scriptVersion:String(config.scriptVersion || ''),
+    scorekeeper:String(config.scorekeeper || '')
+  };
+}
+
+function setBackupConfig(contest, updates){
+  const configs=readBackupConfigs();
+  configs[contest]={...(configs[contest] || {}),...updates};
+  localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(configs));
+}
+
+function getBackupUrl(contest=getContestKey(S.names)){
+  return getBackupConfig(contest).url;
+}
+
+function getBackupSheetName(contest=getContestKey(S.names)){
+  return getBackupConfig(contest).sheetName;
+}
+
+function migrateBackupConfigs(){
+  if(localStorage.getItem(BACKUP_CONFIG_MIGRATED_KEY)==='true') return;
+  const configs=readBackupConfigs();
+  const legacy={
+    url:localStorage.getItem(BACKUP_URL_KEY) || '',
+    enabled:localStorage.getItem(BACKUP_ENABLED_KEY)==='true' && Boolean(localStorage.getItem(BACKUP_URL_KEY)),
+    scriptVersion:String(S.scriptVersion || '')
+  };
+  const contestKeys=new Set(Object.keys(S.contests || {}));
+  const activeContest=getContestKey(S.names);
+  if(activeContest) contestKeys.add(activeContest);
+  contestKeys.forEach(contest=>{
+    if(!configs[contest]) configs[contest]={...legacy};
+  });
+  localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(configs));
+  localStorage.setItem(BACKUP_CONFIG_MIGRATED_KEY,'true');
+  if(legacy.url && !localStorage.getItem(LAST_BACKUP_URL_KEY)){
+    localStorage.setItem(LAST_BACKUP_URL_KEY,legacy.url);
+  }
+  S.backupEnabled=getBackupConfig(activeContest).enabled;
+  if(getBackupConfig(activeContest).scriptVersion) S.scriptVersion=getBackupConfig(activeContest).scriptVersion;
+}
+
+function readPendingGames(){
+  try{return JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || '[]');}catch(e){return [];}
+}
+
+function writePendingGames(games){
+  try{localStorage.setItem(PENDING_SYNC_KEY,JSON.stringify(games));}catch(e){}
+}
+
+function setBackupEnabled(enabled){
+  const contest=getContestKey(S.names);
+  if(!contest){
+    setStatus('Select or create a contest before choosing backup mode.',5000,'error');
+    return;
+  }
+  if(!enabled){
+    S.backupEnabled=false;
+    setBackupConfig(contest,{enabled:false});
+    S.optionsDataMode='empty';
+    S.optionsDataText='';
+    save();
+    render();
+    setStatus('Cloud backup is off for this contest. The sheet link is saved.',0);
+    return;
+  }
+  const config=getBackupConfig(contest);
+  if(config.enabled && config.sheetName){
+    setStatus('Cloud backup is already enabled for this contest.');
+    return;
+  }
+  if(config.sheetName){
+    S.optionsDataMode='cloud-create';
+    S.cloudSheetName=config.sheetName;
+    S.cloudScorekeeper=config.scorekeeper;
+    save();
+    render();
+    setStatus('Cloud settings for this sheet are shown below.',0);
+    return;
+  }
+  S.optionsDataMode='cloud-create';
+  S.cloudSheetName='';
+  S.cloudScorekeeper=getBackupConfig(contest).scorekeeper;
+  save();
   render();
+  setStatus('Choose a hard-to-guess name for the shared score sheet.',0);
+}
+
+function validCloudSheetName(name){
+  return Boolean(name)
+    && name === name.trim()
+    && /^[\x20-\x7E]+$/.test(name)
+    && name.length <= 100
+    && !/[\\\/?*\[\]:]/.test(name);
+}
+
+async function saveCloudSettings(enable=S.backupEnabled){
+  const contest=getContestKey(S.names);
+  const names=[...S.names];
+  const sheetName=String(S.cloudSheetName || '');
+  const scorekeeper=String(S.cloudScorekeeper || names[0] || '').trim();
+  const epoch=getClearEpoch(contest);
+  if(!contest){
+    setStatus('Select a contest first.',0,'error');
+    return;
+  }
+  if((sheetName && !validCloudSheetName(sheetName)) || (enable && !sheetName)){
+    setStatus('Enter a valid backup ID (1–100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
+    return;
+  }
+  try{
+    await withContestLock(contest, async () => {
+      if(epoch!==getClearEpoch(contest)) throw new Error('The contest was erased.');
+      const previous=getBackupConfig(contest);
+      let scriptVersion=previous.scriptVersion;
+      if(enable && (!previous.enabled || previous.sheetName!==sheetName)){
+        const response=await fetch(`${CLOUD_API_URL}?sheet=${encodeURIComponent(sheetName)}`,{mode:'cors',cache:'no-store'});
+        if(!response.ok) throw new Error(`Cloud lookup failed (${response.status})`);
+        let result=await response.json();
+        if(result.status!=='success'){
+          if(!/^(?:Error: )?Sheet not found$/.test(String(result.message || ''))) throw new Error(result.message || 'Cloud lookup failed');
+          const created=await fetch(CLOUD_API_URL,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({mode:'create',sheet:sheetName,names})});
+          if(!created.ok) throw new Error(`Sheet creation failed (${created.status})`);
+          result=await created.json();
+          if(result.status!=='success') throw new Error(result.message || 'Sheet creation failed');
+        }
+        if(getContestKey(result.names)!==contest) throw new Error('Player names do not match the backup sheet.');
+        scriptVersion=String(result.script_version || '');
+      }
+      if(epoch!==getClearEpoch(contest)) throw new Error('The contest was erased.');
+      setBackupConfig(contest,{sheetName,scorekeeper,enabled:enable,scriptVersion});
+      if(previous.sheetName!==sheetName || !previous.enabled && enable){
+        localStorage.removeItem(CLOUD_SYNC_PREFIX+contest);
+      }
+      if(S.contests[contest]) S.contests[contest].scorekeeperName=scorekeeper;
+      if(getContestKey(S.names)===contest){
+        S.backupEnabled=enable;
+        S.scorekeeperName=scorekeeper;
+        S.scriptVersion=scriptVersion;
+        S.cloudSheetName=sheetName;
+        S.cloudScorekeeper=scorekeeper;
+        save();
+        render();
+      }else{
+        save();
+      }
+    });
+    if(getContestKey(S.names)===contest){
+      setStatus(enable?'Cloud settings saved.':'Cloud settings saved; backup is disabled.',0,'status');
+      if(enable) syncActiveContest();
+    }
+  }catch(error){
+    if(getContestKey(S.names)===contest) setStatus(`Could not save cloud settings: ${error.message || error}`,0,'error');
+  }
+}
+
+function cancelCloudFlow(){
+  S.optionsDataMode='empty';
+  S.cloudSheetName='';
+  S.cloudScorekeeper='';
+  save();
+  render();
+  clearStatus();
+}
+
+async function createCloudSheet(){
+  const field=document.getElementById('cloud-sheet-name');
+  const sheetName=String(field ? field.value : S.cloudSheetName || '');
+  const scorekeeperField=document.getElementById('cloud-scorekeeper');
+  const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
+  const contest=getContestKey(S.names);
+  const names=[...S.names];
+  const games=[...(S.pastGames || [])];
+  const expectedEpoch=getClearEpoch(contest);
+  if(!contest){
+    setStatus('Select or create a contest before enabling Cloud backup.',5000,'error');
+    return;
+  }
+  if(!validCloudSheetName(sheetName)){
+    setStatus('Use an ASCII sheet name of 1–100 characters without /, \\, ?, *, [ ], or :.',5000,'error');
+    return;
+  }
+  S.cloudSheetName=sheetName;
+  S.cloudScorekeeper=scorekeeper;
+  const existingConfig=getBackupConfig(contest);
+  if(existingConfig.sheetName===sheetName){
+    setBackupConfig(contest,{sheetName,enabled:true,scorekeeper});
+    S.backupEnabled=true;
+    S.scorekeeperName=scorekeeper;
+    S.optionsDataMode='empty';
+    S.cloudSheetName='';
+    S.cloudScorekeeper='';
+    save();
+    render();
+    const upload=await appendContestDataToCloud(games,names);
+    if(upload===null){
+      setStatus('The local contest was erased before cloud sync completed.',7000,'error');
+    }else if(!upload.ok){
+      setStatus('Cloud backup enabled, but existing scores could not be uploaded.',7000,'error');
+    }else{
+      setStatus(games.length
+        ? `Cloud backup enabled. Uploaded ${games.length} existing score${games.length===1?'':'s'}.`
+        : 'Cloud backup enabled for this contest.',3000,'info');
+    }
+    return;
+  }
+  setStatus('Creating cloud sheet...',0);
+  try{
+    const response=await fetch(CLOUD_API_URL,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+      mode:'create',sheet:sheetName,names
+    })});
+    if(!response.ok) throw new Error(`Sheet creation failed (${response.status})`);
+    const result=await response.json();
+    if(result.status!=='success') throw new Error(result.message || 'Sheet creation failed');
+    if(expectedEpoch!==getClearEpoch(contest)){
+      setStatus('The local contest was erased while the cloud sheet was being created. Use Download to restore it.',7000,'error');
+      return;
+    }
+    S.scorekeeperName=scorekeeper;
+    setBackupConfig(contest,{sheetName,enabled:true,scriptVersion:String(result.script_version || ''),scorekeeper});
+    const stillActive=getContestKey(S.names)===contest;
+    if(stillActive){
+      S.backupEnabled=true;
+      S.scriptVersion=String(result.script_version || '');
+      S.optionsDataMode='empty';
+      S.cloudSheetName='';
+      S.cloudScorekeeper='';
+      save();
+      render();
+    }
+    const upload=await appendContestDataToCloud(games,names);
+    if(upload===null){
+      setStatus('Local contest erased. The cloud sheet remains and can be restored with Download.',7000,'error');
+      return;
+    }
+    if(!upload.ok){
+      setStatus('Cloud sheet created, but existing scores could not be uploaded. Try Cloud sync again.',0,'error');
+      return;
+    }
+    if(stillActive){
+      setStatus(games.length
+        ? `Cloud backup enabled. Uploaded ${games.length} existing score${games.length===1?'':'s'} to the sheet.`
+        : 'Cloud backup enabled for this contest.',3000,'info');
+    }
+  }catch(error){
+    setStatus(`Could not create cloud sheet: ${error.message || error}`,0,'error');
+  }
+}
+
+function beginCloudDownload(){
+  S.lastNames=[...S.names];
+  S.showNewContestInputs=false;
+  S.optionsDataMode='cloud-download';
+  S.cloudSheetName='';
+  S.cloudScorekeeper='';
+  save();
+  render();
+  setStatus('Enter the sheet name and optional scorekeeper name.',0);
+}
+
+async function downloadCloudContest(){
+  const sheetField=document.getElementById('cloud-sheet-name');
+  const sheetName=String(sheetField ? sheetField.value : S.cloudSheetName || '');
+  const scorekeeperField=document.getElementById('cloud-scorekeeper');
+  const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
+  if(!validCloudSheetName(sheetName)){
+    setStatus('Enter a valid sheet name (1–100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
+    return;
+  }
+  S.cloudSheetName=sheetName;
+  S.cloudScorekeeper=scorekeeper;
+  const epochSnapshot=new Map(Object.keys(S.contests || {}).map(contest=>[contest,getClearEpoch(contest)]));
+  const activeContest=getContestKey(S.names);
+  if(activeContest) epochSnapshot.set(activeContest,getClearEpoch(activeContest));
+  setStatus('Downloading scores...',0);
+  try{
+    const query=`?sheet=${encodeURIComponent(sheetName)}`;
+    const result=await cloudRequest('download cloud contest',`${CLOUD_API_URL}${query}`,{mode:'cors',cache:'no-store'});
+    const names=normalizeContestNames(result.names);
+    if(names.length!==2) throw new Error('The score sheet does not contain two player names');
+    const contest=getContestKey(names);
+    const expectedEpoch=epochSnapshot.get(contest);
+    if(expectedEpoch!==undefined && expectedEpoch!==getClearEpoch(contest)){
+      setStatus('The local contest was erased while downloading. Run Download again if you still want a local copy.',7000,'error');
+      return;
+    }
+    const cloudGames=(result.games || []).map(game=>{
+      const scores=[Number(game.p1_score),Number(game.p2_score)];
+      const normalized=normalizeGameDate(game.date);
+      return {date:normalized.date,time:normalized.time,names:[...names],scores,winnerIdx:scores[0]>=scores[1]?0:1,scorekeeper:String(game.scorekeeper || names[0])};
+    });
+    const wasActive=getContestKey(S.names)===contest;
+    if(wasActive) updateContest();
+    const existing=S.contests[contest] || createEmptyContest(names);
+    const localGames=existing.pastGames || [];
+    const cloudKeys=new Set(cloudGames.map(gameKey));
+    const conflictCount=localGames.filter(game=>{
+      const cloudGame=cloudGames.find(item=>gameKey(item)===gameKey(game));
+      if(!cloudGame) return false;
+      const localScores=gameScores(game), cloudScores=gameScores(cloudGame);
+      return localScores[0]!==cloudScores[0] || localScores[1]!==cloudScores[1];
+    }).length;
+    const localOnly=localGames.filter(game=>!cloudKeys.has(gameKey(game)));
+    existing.pastGames=mergeCloudAndLocal(cloudGames,localGames);
+    S.contests[contest]=existing;
+    setBackupConfig(contest,{sheetName,enabled:true,scriptVersion:String(result.script_version || ''),scorekeeper});
+    localStorage.setItem(CLOUD_SYNC_PREFIX+contest,String(Date.now()));
+    S.optionsDataMode='empty';
+    S.cloudSheetName='';
+    S.cloudScorekeeper='';
+    S.tab=2;
+    switchContest(names,wasActive);
+    S.scorekeeperName=scorekeeper;
+    save();
+    render();
+    const upload=await appendContestDataToCloud(localOnly,names);
+    if(upload===null){
+      setStatus('The local contest was erased before its pending scores could be uploaded.',7000,'error');
+      return;
+    }
+    if(!upload.ok){
+      setStatus(`Downloaded ${cloudGames.length} scores, but could not upload existing local scores.`,7000,'error');
+      return;
+    }
+    if(conflictCount){
+      setStatus(`Kept server scores for ${conflictCount} conflicting timestamp${conflictCount===1?'':'s'}.`,7000,'error');
+    }
+  }catch(error){
+    const diagnostic=saveCloudSyncDiagnostic(error,activeContest,getBackupConfig(activeContest),'download cloud contest');
+    setStatus(`Cloud ${diagnostic.operation} failed${diagnostic.httpStatus?` (HTTP ${diagnostic.httpStatus})`:''}. Copy diagnostics in Cloud settings for details.`,7000,'error');
+  }
+}
+
+function beginPlayerEntry(){
+  S.lastNames=[...S.names];
+  S.newNames=['',''];
+  S.showNewContestInputs=true;
+  S.optionsDataMode='new-contest';
+  S.optionsDataText='';
+  save();
+  render();
+  setStatus('Add player names and press Add.',0);
+}
+
+function showVersionStamp(){
+  const config=getBackupConfig();
+  setStatus(`${APP_VERSION}${config.scriptVersion ? ` ${config.scriptVersion}` : ''}`,0,'status');
+}
+
+function toggleDarkMode(enabled){
+  S.theme=enabled?'dark':'system';
+  applyTheme();
+  save();
+  S.helpMessage='';
+  S.helpTab=-1;
+  setStatus(enabled?'Dark mode enabled.':'Using system appearance.',0,'status');
+}
+
+function getVersionStamp(){
+  const scriptVersion=getBackupConfig().scriptVersion || S.scriptVersion;
+  return scriptVersion ? `${scriptVersion} ${APP_VERSION}` : APP_VERSION;
+}
+
+async function fetchScriptVersion(){
+  const contest=getContestKey(S.names);
+  const url = getBackupUrl(contest);
+  if(!url) {
+    S.scriptVersion = '';
+    save();
+    render();
+    return;
+  }
+  try {
+    const response = await fetch(`${url}?check=version`, {mode:'cors', cache:'no-store'});
+    const result = await response.json();
+    if (result && result.script_version) {
+      const scriptVersion=String(result.script_version);
+      setBackupConfig(contest,{scriptVersion});
+      if(getContestKey(S.names)===contest) S.scriptVersion=scriptVersion;
+    } else {
+      if(getContestKey(S.names)===contest) S.scriptVersion='';
+    }
+  } catch (e) {
+    if(getContestKey(S.names)===contest) S.scriptVersion='';
+  }
+  save();
+  render();
+}
+
+function cloudRequestError(operation, startedAt, httpStatus, message){
+  const error=new Error(message);
+  error.cloudDiagnostic={
+    operation,
+    elapsedMs:Math.max(0,Date.now()-startedAt),
+    httpStatus,
+    message
+  };
+  return error;
+}
+
+async function cloudRequest(operation, url, options){
+  const startedAt=Date.now();
+  let response;
+  try{
+    response=await fetch(url,options);
+  }catch(error){
+    throw cloudRequestError(operation,startedAt,null,error.message || String(error));
+  }
+
+  let result;
+  try{
+    result=await response.json();
+  }catch(error){
+    const statusMessage=response.ok ? '' : `HTTP ${response.status}; `;
+    throw cloudRequestError(operation,startedAt,response.status,`${statusMessage}invalid JSON response: ${error.message || error}`);
+  }
+  if(!result || typeof result!=='object'){
+    throw cloudRequestError(operation,startedAt,response.status,'The server returned an invalid response.');
+  }
+  if(!response.ok){
+    throw cloudRequestError(operation,startedAt,response.status,result.message || `HTTP ${response.status}`);
+  }
+  if(result.status!=='success'){
+    throw cloudRequestError(operation,startedAt,response.status,result.message || 'The server reported an unsuccessful response.');
+  }
+  return result;
+}
+
+function saveCloudSyncDiagnostic(error, contestKey, config, fallbackOperation){
+  const requestDiagnostic=error && error.cloudDiagnostic || {};
+  const secret=String(config && config.sheetName || '');
+  const redact=value=>{
+    let message=String(value || 'Unknown error');
+    if(secret){
+      message=message.split(secret).join('[redacted]');
+      message=message.split(encodeURIComponent(secret)).join('[redacted]');
+    }
+    return message;
+  };
+  const diagnostic={
+    appVersion:APP_VERSION,
+    scriptVersion:String(config && config.scriptVersion || ''),
+    occurredAt:new Date().toISOString(),
+    operation:String(requestDiagnostic.operation || fallbackOperation || 'cloud sync'),
+    elapsedMs:Number.isFinite(requestDiagnostic.elapsedMs) ? requestDiagnostic.elapsedMs : null,
+    httpStatus:Number.isFinite(requestDiagnostic.httpStatus) ? requestDiagnostic.httpStatus : null,
+    message:redact(requestDiagnostic.message || (error && error.message))
+  };
+  S.cloudSyncDiagnostic=diagnostic;
+  S.cloudSyncDiagnosticContest=contestKey;
+  console.error('Cloud sync failed',diagnostic);
+  return diagnostic;
+}
+
+function reportCloudSyncFailure(error, contestKey, config, fallbackOperation){
+  const diagnostic=saveCloudSyncDiagnostic(error,contestKey,config,fallbackOperation);
+  if(getContestKey(S.names)!==contestKey) return;
+  const status=diagnostic.httpStatus ? ` (HTTP ${diagnostic.httpStatus})` : '';
+  setStatus(`Cloud ${diagnostic.operation} failed${status}. Copy diagnostics in Cloud settings for details.`,7000,'error');
+}
+
+async function copyCloudDiagnostics(){
+  if(!S.cloudSyncDiagnostic || S.cloudSyncDiagnosticContest!==getContestKey(S.names)) return;
+  const text=JSON.stringify(S.cloudSyncDiagnostic,null,2);
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+    }else{
+      const field=document.createElement('textarea');
+      field.value=text;
+      field.setAttribute('readonly','');
+      field.style.position='fixed';
+      field.style.opacity='0';
+      document.body.appendChild(field);
+      field.select();
+      const copied=document.execCommand('copy');
+      field.remove();
+      if(!copied) throw new Error('Clipboard copy was not permitted.');
+    }
+    setStatus('Sync diagnostics copied. The backup ID is not included.',4000,'status');
+  }catch(error){
+    setStatus('Could not copy diagnostics. Check browser clipboard permissions.',5000,'error');
+  }
+}
+
+function formatIsoDate(d = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function normalizeGameDate(input) {
+  if (!input) {
+    const now = new Date();
+    return { date: formatIsoDate(now), time: ds(now) };
+  }
+  let d = null;
+  if (typeof input === 'string') {
+    const s = input.trim();
+    const mdMatch = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?)?$/i);
+    if (mdMatch) {
+      const month = parseInt(mdMatch[1], 10) - 1;
+      const day = parseInt(mdMatch[2], 10);
+      let year = mdMatch[3] ? parseInt(mdMatch[3], 10) : new Date().getFullYear();
+      if (year < 100) year += 2000;
+      let hour = mdMatch[4] ? parseInt(mdMatch[4], 10) : 0;
+      const min = mdMatch[5] ? parseInt(mdMatch[5], 10) : 0;
+      if (mdMatch[7]) {
+        const ampm = mdMatch[7].toUpperCase();
+        if (ampm === 'PM' && hour < 12) hour += 12;
+        if (ampm === 'AM' && hour === 12) hour = 0;
+      }
+      d = new Date(year, month, day, hour, min);
+    } else {
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) {
+        d = parsed;
+      }
+    }
+  } else if (input instanceof Date) {
+    d = input;
+  }
+  if (d && !isNaN(d.getTime())) {
+    return { date: formatIsoDate(d), time: ds(d) };
+  }
+  return { date: String(input), time: String(input) };
+}
+
+function queueFinishedGame(dateObj = new Date()){
+  const contestKey = getContestKey(S.names);
+  const games = readPendingGames();
+  const game = {
+    date: formatIsoDate(dateObj),
+    contest: contestKey,
+    names: [...S.names],
+    p1_score: S.scores[0],
+    p2_score: S.scores[1],
+    scorekeeper: S.scorekeeperName.trim() || S.names[0]
+  };
+  if(!games.some(item => item.contest === contestKey && gameKey(item) === gameKey(game))) games.push(game);
+  writePendingGames(games);
+  if(S.backupEnabled) syncPendingGames();
+}
+
+async function syncPendingGames(){
+  if(pendingSyncPromise) return pendingSyncPromise;
+  pendingSyncPromise = syncPendingGamesOnce();
+  try{return await pendingSyncPromise;}finally{pendingSyncPromise = null;}
+}
+
+async function syncPendingGamesOnce(){
+  const activeContest = getContestKey(S.names);
+  const config=getBackupConfig(activeContest);
+  const url=getBackupUrl(activeContest);
+  if(!config.enabled || !url || !config.sheetName)return;
+  const attempted = new Set();
+  while(true){
+    const game = readPendingGames().find(item => item.contest === activeContest && !attempted.has(`${item.contest}|${gameKey(item)}`));
+    if(!game) break;
+    attempted.add(`${game.contest}|${gameKey(game)}`);
+    await withContestLock(game.contest, async () => {
+      if(!readPendingGames().some(item => item.contest === game.contest && gameKey(item) === gameKey(game))) return;
+      const currentConfig=getBackupConfig(game.contest);
+      if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
+      try{
+        const names=Array.isArray(game.names) ? game.names : S.names;
+        const result=await cloudRequest('upload pending score',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+          mode:'append',sheet:config.sheetName,names,
+          date:game.date,p1_score:game.p1_score,p2_score:game.p2_score,
+          scorekeeper:game.scorekeeper || config.scorekeeper || names[0]
+        })});
+        writePendingGames(readPendingGames().filter(item => !(item.contest === game.contest && gameKey(item) === gameKey(game))));
+        if(Number(result.conflicts || 0) > 0 && game.contest === getContestKey(S.names)){
+          setStatus('A different score already exists on the server for this minute; the server score is kept.',7000,'error');
+        }
+      }catch(e){
+        reportCloudSyncFailure(e,game.contest,config,'upload pending score');
+      }
+    });
+  }
+}
+
+function buildImportTextFromGames(games, names) {
+  const contestNames = (names || []).map(n => String(n || '').trim()).filter(Boolean);
+  const headerNames = contestNames.length >= 2 ? contestNames : [S.names[0], S.names[1]];
+  const lines = [`Date,${headerNames[0]},${headerNames[1]}`];
+  (games || []).forEach(game => {
+    const dateStr = normalizeGameDate(game.date || game.time || '').date;
+    const scores = Array.isArray(game.scores) ? game.scores : [Number(game.p1_score || 0), Number(game.p2_score || 0)];
+    lines.push(`${dateStr},${scores[0]},${scores[1]}`);
+  });
+  return lines.join('\n');
+}
+
+async function loadCloudGamesForContest(names = S.names, operation='download cloud scores') {
+  const contestKey = getContestKey(names);
+  const config=getBackupConfig(contestKey);
+  const url = getBackupUrl(contestKey);
+  if (!config.enabled || !url || !config.sheetName) return null;
+  const query=`?sheet=${encodeURIComponent(config.sheetName)}`;
+  const result=await cloudRequest(operation,`${url}${query}`,{mode:'cors',cache:'no-store'});
+  return (result.games || []).map(game => {
+    const scores = [Number(game.p1_score || 0), Number(game.p2_score || 0)];
+    const normalizedDate = normalizeGameDate(game.date);
+    return {
+      date: normalizedDate.date,
+      time: normalizedDate.time,
+      scores,
+      winnerIdx: scores[0] >= scores[1] ? 0 : 1,
+      scorekeeper:String(game.scorekeeper || names[0])
+    };
+  });
+}
+
+async function syncContestFromCloud(names){
+  const contestNames = [...names];
+  const contestKey = getContestKey(contestNames);
+  const config=getBackupConfig(contestKey);
+  const url = getBackupUrl(contestKey);
+  const lastSyncKey = CLOUD_SYNC_PREFIX + contestKey;
+  if(!config.enabled || !url || !config.sheetName || getContestKey(S.names) !== contestKey ||
+      Date.now() - Number(localStorage.getItem(lastSyncKey) || 0) < 86400000) return;
+  const clearEpoch = getClearEpoch(contestKey);
+  try{
+    await withContestLock(contestKey, async () => {
+      if(clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
+      const currentConfig=getBackupConfig(contestKey);
+      if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return;
+      const cloudGames = await loadCloudGamesForContest(contestNames,'download cloud scores');
+      if(!cloudGames || clearEpoch !== getClearEpoch(contestKey) || getContestKey(S.names) !== contestKey) return;
+
+      const current = S.contests[contestKey];
+      const existing = mergeGameLists(current ? current.pastGames : S.pastGames, readStoredContestGames(contestKey));
+      const cloudByTimestamp = new Map(cloudGames.map(game => [gameKey(game), game]));
+      const merged = mergeCloudAndLocal(cloudGames, existing);
+      const toUpload = existing.filter(game => !cloudByTimestamp.has(gameKey(game)));
+      const added = cloudGames.filter(game => !existing.some(local => gameKey(local) === gameKey(game))).length;
+      let uploadConflicts=0;
+      const resolvedConflicts = existing.filter(game => {
+        const cloudGame=cloudByTimestamp.get(gameKey(game));
+        if(!cloudGame) return false;
+        const localScores=gameScores(game), cloudScores=gameScores(cloudGame);
+        return localScores[0]!==cloudScores[0] || localScores[1]!==cloudScores[1];
+      }).length;
+      if(current) current.pastGames = merged;
+      S.pastGames = merged;
+      ensureGameHistoryEntries(merged,contestNames);
+      updateContest();
+      save();
+      render();
+
+      if(toUpload.length){
+        const result=await cloudRequest('upload local scores',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+          mode:'append',
+          sheet: config.sheetName,
+          names: contestNames,
+          games: toUpload.map(game => {
+            const scores = gameScores(game);
+            return {date: gameKey(game), p1_score: scores[0], p2_score: scores[1], scorekeeper:game.scorekeeper || config.scorekeeper || contestNames[0]};
+          })
+        })});
+        uploadConflicts=Number(result.conflicts || 0);
+        if(uploadConflicts > 0){
+          const latestCloudGames=await loadCloudGamesForContest(contestNames,'refresh cloud scores');
+          if(latestCloudGames){
+            const refreshed=mergeCloudAndLocal(latestCloudGames, merged);
+            if(current) current.pastGames=refreshed;
+            S.pastGames=refreshed;
+            updateContest();
+            save();
+            render();
+          }
+        }
+      }
+      localStorage.setItem(lastSyncKey, String(Date.now()));
+      if(added > 0) localStorage.setItem(CLOUD_RECENT_PREFIX + contestKey, JSON.stringify({count: added, time: Date.now()}));
+      const uploaded = Math.max(0,toUpload.length-uploadConflicts);
+      const conflictCount=resolvedConflicts+uploadConflicts;
+      if(conflictCount){
+        setStatus(`Cloud kept its existing score for ${conflictCount} timestamp conflict${conflictCount===1?'':'s'}.`,7000,'error');
+      }else{
+        setStatus(`Cloud sync complete: ${added} imported, ${uploaded} uploaded.`,7000);
+      }
+    });
+  }catch(error){
+    reportCloudSyncFailure(error,contestKey,config,'download cloud scores');
+  }
+}
+
+async function syncActiveContest(){
+  await syncPendingGames();
+  await syncContestFromCloud(S.names);
+}
+
+function scheduleStartupCloudWork(){
+  if(!S.backupEnabled) return;
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(!S.backupEnabled) return;
+    if(startupVersionCheck) fetchScriptVersion();
+    syncActiveContest();
+  },0));
+}
+
+function openImport(){
+  S.optionsDataMode='import';
+  S.optionsDataText='';
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
+  save();
+  render();
+}
+
+function createContestFromData(){
+  const player1=document.getElementById('new-player-1');
+  const player2=document.getElementById('new-player-2');
+  const names=[
+    String(player1 ? player1.value : (S.newNames[0] || '')).trim(),
+    String(player2 ? player2.value : (S.newNames[1] || '')).trim()
+  ];
+  if(names.length!==2 || !names[0] || !names[1]){
+    setStatus('Enter both player names.',5000,'error');
+    return;
+  }
+  S.showNewContestInputs=false;
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
+  S.optionsDataDirty=false;
+  switchContest(names);
+  setStatus(`Contest selected: ${names[0]} vs ${names[1]}.`,0);
+}
+
+function cancelOptionsData(){
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
+  S.showNewContestInputs=false;
+  save();
+  render();
+  clearStatus();
 }
 
 function load(){
@@ -299,18 +1332,89 @@ function load(){
       S.tab=0;
       S.showNewContestInputs=false;
       updateContest();
+      migrateBackupConfigs();
       save();
       return;
     }
     const d=JSON.parse(r);
     Object.assign(S, d);
+    S.pendingScoreEntryId=null;
+    S.optionsDataMode='empty';
+    S.optionsDataText='';
+    S.optionsDataDirty=false;
+    S.cloudSheetName='';
+    S.cloudScorekeeper='';
+    S.clearConfirm=null;
+    S.status='';
+    S.statusUntil=0;
+    let repairedGameWinners = false;
+    const repairGameWinners = games => (games || []).forEach(g => {
+      const winnerIdx = gameWinnerIdx(g);
+      if(g.winnerIdx !== winnerIdx){
+        g.winnerIdx = winnerIdx;
+        repairedGameWinners = true;
+      }
+    });
+    (S.pastGames || []).forEach(g => {
+      const norm = normalizeGameDate(g.date || g.time);
+      if(!g.date) g.date = norm.date;
+      if(!g.time) g.time = norm.time;
+    });
+    repairGameWinners(S.pastGames);
+    Object.values(S.contests || {}).forEach(c => {
+      (c.pastGames || []).forEach(g => {
+        const norm = normalizeGameDate(g.date || g.time);
+        if(!g.date) g.date = norm.date;
+        if(!g.time) g.time = norm.time;
+      });
+      repairGameWinners(c.pastGames);
+    });
     if(!S.contests) S.contests = {};
+    S.contests = migrateContestKeys(S.contests);
+    if(!Array.isArray(d.scoreHistory)){
+      const legacyHistory=[...(S.records || []),...(S.lastGameRecentScores || [])];
+      const seenHistoryIds=new Set();
+      S.scoreHistory=legacyHistory.filter(record=>{
+        if(record.type!=='score' || seenHistoryIds.has(record.id)) return false;
+        seenHistoryIds.add(record.id);
+        return true;
+      }).map(record=>({
+        id:record.id,
+        kind:'score',
+        points:record.pts,
+        playerName:(S.names || [])[record.who] || '',
+        time:record.time || ''
+      }));
+    }
+    if(typeof S.scorekeeperName!=='string') S.scorekeeperName='';
+    S.scoreHistory=ensureGameHistoryEntries(S.pastGames,S.names,S.scoreHistory);
+    S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
+    Object.values(S.contests).forEach(contest=>{
+      if(!Array.isArray(contest.scoreHistory)){
+        contest.scoreHistory=(contest.records || []).filter(record=>record.type==='score').map(record=>({
+          id:record.id,
+          kind:'score',
+          points:record.pts,
+          playerName:(contest.names || [])[record.who] || '',
+          time:record.time || ''
+        }));
+      }
+      if(typeof contest.scorekeeperName!=='string') contest.scorekeeperName='';
+      contest.scoreHistory=ensureGameHistoryEntries(contest.pastGames,contest.names,contest.scoreHistory);
+      contest.scoreHistory=truncateScoreHistory(contest.scoreHistory,contest.records);
+    });
     if(!S.theme) S.theme = 'system';
+    if(typeof S.alternate === 'undefined') S.alternate = true;
+    if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
+    if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
     if(typeof S.helpTab === 'undefined') S.helpTab = -1;
+    if(typeof S.scriptVersion === 'undefined') S.scriptVersion = '';
     if(typeof S.statsBox1 === 'undefined') S.statsBox1 = 0;
     if(typeof S.statsBox2 === 'undefined') S.statsBox2 = 0;
     if(typeof S.statsBox3 === 'undefined') S.statsBox3 = 0;
+    if(typeof S.statsYear === 'undefined') S.statsYear = 'all';
+    if(typeof S.statsYearError === 'undefined') S.statsYearError = '';
     if(typeof S.nextScoreRowId === 'undefined') S.nextScoreRowId = 1;
     if(typeof S.showFirstPlayer === 'undefined') S.showFirstPlayer = false;
     if(typeof d.starterSelection === 'undefined') S.starterSelection = S.phase === 'start';
@@ -319,8 +1423,12 @@ function load(){
     
     const hasContests = Object.keys(S.contests).length > 0;
     if(!hasContests && (!S.names[0] && !S.names[1])) {
+      S.names=['Host','Guest'];
       S.tab = 2;
       S.showNewContestInputs = true;
+      S.lastNames=[...S.names];
+      S.optionsDataMode='new-contest';
+      updateContest();
     } else {
       S.tab = 0;
       if (!S.names[0] && !S.names[1] && hasContests) {
@@ -328,6 +1436,14 @@ function load(){
       }
     }
     S.newNames = ['', ''];
+    migrateBackupConfigs();
+    const backupConfig=getBackupConfig();
+    S.backupEnabled=backupConfig.enabled;
+    S.scriptVersion=backupConfig.scriptVersion;
+    S.cloudSheetName=backupConfig.sheetName;
+    S.cloudScorekeeper=backupConfig.scorekeeper;
+    startupVersionCheck = Boolean(backupConfig.url && backupConfig.enabled);
+    if(repairedGameWinners) save();
   }catch(e){}
 }
 
@@ -338,8 +1454,22 @@ function applyTheme() {
   else delete root.dataset.theme;
 }
 
+function normalizeContestNames(names) {
+  return (Array.isArray(names) ? names : []).map(n => String(n || '').trim()).filter(Boolean);
+}
+
 function getContestKey(names) {
-  return [...names].sort().map(n => n.trim()).join('|');
+  return normalizeContestNames(names).join(' vs ');
+}
+
+function migrateContestKeys(contests) {
+  const migrated = {};
+  Object.entries(contests || {}).forEach(([key, value]) => {
+    const sourceNames = Array.isArray(value && value.names) ? value.names : String(key || '').split('|').map(n => n.trim());
+    const migratedKey = getContestKey(sourceNames);
+    migrated[migratedKey || key] = { ...(value || {}), names: normalizeContestNames(sourceNames.length ? sourceNames : [key]) };
+  });
+  return migrated;
 }
 
 function updateContest() {
@@ -350,6 +1480,9 @@ function updateContest() {
     scores: [...S.scores],
     handScores: [...S.handScores],
     records: [...S.records],
+    scoreHistory:[...S.scoreHistory],
+    scorekeeperName:S.scorekeeperName,
+    lastGameRecentScores: [...S.lastGameRecentScores],
     pastGames: [...S.pastGames],
     target: S.target,
     gameOver: S.gameOver,
@@ -361,7 +1494,35 @@ function updateContest() {
     pendingWin: S.pendingWin,
     starterSelection: S.starterSelection,
     highestDoublePlayer: S.highestDoublePlayer,
-    theme: S.theme
+    lastGameEndStatus: S.lastGameEndStatus,
+    theme: S.theme,
+    alternate: S.alternate
+  };
+}
+
+function createEmptyContest(names) {
+  return {
+    names:[...names],
+    scores:[0,0],
+    handScores:[0,0],
+    records:[],
+    scoreHistory:[],
+    scorekeeperName:'',
+    lastGameRecentScores:[],
+    pastGames:[],
+    target:50,
+    gameOver:false,
+    phase:'start',
+    firstPlayer:-1,
+    handFirstPlayer:-1,
+    handNum:0,
+    lastAdded:['',''],
+    pendingWin:false,
+    starterSelection:true,
+    highestDoublePlayer:-1,
+    lastGameEndStatus:'',
+    theme:S.theme || 'system',
+    alternate:true
   };
 }
 
@@ -383,14 +1544,92 @@ function domTile(){
   return `<img src="domino.svg" class="domino-icon" alt="Domino icon"/>`;
 }
 
-function setStatus(msg,timeout=5000){
-  S.status=msg;S.statusUntil=Date.now()+timeout;LAST_STATUS_SET=Date.now();
+function snapOptionsDataScroll(textarea){
+  clearTimeout(optionsDataSnapTimer);
+  optionsDataSnapTimer=setTimeout(()=>{
+    const lineHeight=Number.parseFloat(getComputedStyle(textarea).lineHeight);
+    if(!Number.isFinite(lineHeight) || lineHeight<=0) return;
+    const alignedScrollTop=Math.round(textarea.scrollTop/lineHeight)*lineHeight;
+    if(Math.abs(alignedScrollTop-textarea.scrollTop)>1) textarea.scrollTop=alignedScrollTop;
+  },150);
+}
+
+function setStatus(msg,timeout=5000,kind='info'){
+  if(kind==='info' && S.tab!==2){
+    S.status='';
+    S.statusUntil=0;
+    LAST_STATUS_SET=Date.now();
+    save();render();
+    return;
+  }
+  S.status=msg;S.statusUntil=timeout>0?Date.now()+timeout:0;LAST_STATUS_SET=Date.now();
   if(msg && !msg.includes('Click here to reset')) S.lastStatus = msg;
   save();render();
 }
 
 function clearStatus(){
   S.status='';S.statusUntil=0;S.gameEndMessage='';save();render();
+}
+
+function beginClearConfirmation(){
+  const contest = getContestKey(S.names);
+  if (!contest) return;
+  if(contest===getContestKey(['Host','Guest'])){
+    setStatus('Host vs Guest cannot be erased.',0,'error');
+    return;
+  }
+  S.optionsDataMode='erase-confirm';
+  S.optionsDataText='';
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
+  S.clearConfirm = { contest, names: [...S.names] };
+  save();
+  render();
+}
+
+function cancelClearConfirmation(){
+  S.clearConfirm = null;
+  S.optionsDataMode='empty';
+  save();
+  render();
+}
+
+async function performClearScores(){
+  const confirm = S.clearConfirm || { contest: getContestKey(S.names), names: [...S.names] };
+  const contest = confirm.contest || getContestKey(confirm.names || S.names);
+  S.clearConfirm = null;
+  if(contest===getContestKey(['Host','Guest'])){
+    setStatus('Host vs Guest cannot be erased.',0,'error');
+    return;
+  }
+  if (!contest) {
+    save();
+    render();
+    return;
+  }
+  localStorage.setItem(CLEAR_EPOCH_PREFIX + contest, String(getClearEpoch(contest) + 1));
+  writePendingGames(readPendingGames().filter(game => game.contest !== contest));
+  localStorage.removeItem(CLOUD_SYNC_PREFIX + contest);
+  localStorage.removeItem(CLOUD_RECENT_PREFIX + contest);
+  const backupConfigs=readBackupConfigs();
+  delete backupConfigs[contest];
+  localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(backupConfigs));
+  const removedIndex=Math.max(0,Object.keys(S.contests).indexOf(contest));
+  delete S.contests[contest];
+  const defaultContest=getContestKey(['Host','Guest']);
+  if(!S.contests[defaultContest]) S.contests[defaultContest]=createEmptyContest(['Host','Guest']);
+  const contestKeys=Object.keys(S.contests);
+  const nextIndex=Math.min(removedIndex,contestKeys.length-1);
+  const nextNames=S.contests[contestKeys[nextIndex]].names;
+  S.showNewContestInputs=false;
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
+  switchContest(nextNames,true);
+  save();
+  render();
+  setStatus('Local contest erased. The server copy remains; use Cloud to restore it.',0,'status');
 }
 
 function clearScoreHistoryIfNoScores(){
@@ -416,8 +1655,68 @@ function highDoublePrompt(){
   return 'Click player with high double to start a new game.';
 }
 
+function addScoreHistoryEntry(entry){
+  S.scoreHistory.push(entry);
+  S.shouldScrollHistory=true;
+}
+
+function updatePendingScoreEntry(){
+  const points=parseInt(S.display,10);
+  if(!S.display || !Number.isFinite(points)){
+    if(S.pendingScoreEntryId){
+      S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==S.pendingScoreEntryId);
+      S.pendingScoreEntryId=null;
+    }
+    return;
+  }
+  if(!S.pendingScoreEntryId){
+    S.pendingScoreEntryId=`pending:${S.nextScoreRowId++}`;
+    S.scoreHistory.push({
+      id:S.pendingScoreEntryId,
+      kind:'score',
+      pending:true,
+      points,
+      playerName:'',
+      time:''
+    });
+  }else{
+    const entry=S.scoreHistory.find(item=>item.id===S.pendingScoreEntryId);
+    if(entry) entry.points=points;
+  }
+  S.shouldScrollHistory=true;
+}
+
+function assignPendingScoreEntry(rowId, points, playerName){
+  if(!S.pendingScoreEntryId) return;
+  const entry=S.scoreHistory.find(item=>item.id===S.pendingScoreEntryId);
+  if(entry){
+    entry.id=rowId;
+    entry.pending=false;
+    entry.points=points;
+    entry.playerName=playerName;
+  }
+  S.pendingScoreEntryId=null;
+}
+
+function flashWinner(index){
+  winnerFlashIdx=index;
+  if(winnerFlashTimer) clearTimeout(winnerFlashTimer);
+  render();
+  winnerFlashTimer=setTimeout(()=>{
+    winnerFlashIdx=-1;
+    winnerFlashTimer=null;
+    render();
+  },1500);
+}
+
+function notifyStarterPrompt(){
+  if(!S.alternate) return;
+  setStatus('Click player with high double to start a new game.',0,'error');
+}
+
 function notifyHighDoublePrompt(){
-  setStatus(highDoublePrompt(), 30000);
+  if(!S.alternate) return;
+  setStatus('Click player with high double to start a new game.',0,'error');
 }
 
 function clearHelp(){
@@ -440,7 +1739,9 @@ function ackStatus(){
 function showHelp(){
   clearStatus();
   S.helpTab = S.tab;
-  if (S.tab === 0) {
+  if (S.tab === 2 && S.clearConfirm) {
+    S.helpMessage = `Erase local data for ${S.clearConfirm.names[0] || 'Player 1'} vs ${S.clearConfirm.names[1] || 'Player 2'}?\nThe server copy remains.`;
+  } else if (S.tab === 0) {
     if (S.phase === 'play') {
       S.helpMessage = `Enter number and click Player to add that to their score. Delete mistakes in recent scores by clicking red x. Replace by adding the correct score.`;
     } else if (S.phase === 'start') {
@@ -448,23 +1749,51 @@ function showHelp(){
     } else {
       S.helpMessage = `Game finished. ${highDoublePrompt()}`;
     }
+  } else if (S.optionsDataMode === 'cloud-create') {
+    const existing=getBackupConfig();
+    S.helpMessage = existing.sheetName && existing.enabled===false
+      ? `Click enable to restore cloud backup. Update Score keeper name as needed.`
+      : `Choose a hard-to-guess sheet name and keep it secret. Anyone with the sheet name and both player names can download and add scores.`;
+  } else if (S.optionsDataMode === 'cloud-download') {
+    S.helpMessage = `Enter the sheet name and both player names exactly as shown in the shared contest. Download creates or attaches a local copy.`;
+  } else if (S.optionsDataMode === 'new-contest') {
+    S.helpMessage = `Enter both player names and select Add to create a local contest.`;
+  } else if (S.optionsDataMode === 'import') {
+    S.helpMessage = `Paste score data in the format shown, then select Import to add it to this contest.`;
+  } else if (S.optionsDataMode === 'export') {
+    S.helpMessage = `Export copies this contest's completed scores. Save the copied text somewhere safe.`;
+  } else if (S.optionsDataMode === 'erase-confirm') {
+    S.helpMessage = `Erase removes local scores for this contest. The server copy remains and can be restored with Download.`;
+  } else if (S.tab === 2) {
+    S.helpMessage = {
+      players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
+      cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
+      options:'Set dark mode, first-player guidance, and the score needed to win.',
+      data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
+    }[S.optionsTab] || '';
   } else {
-    S.helpMessage = `Create a new contest by selecting New... from CONTEST.<br/>Or import data from clipboard. Export data to see format.<br/>Clear to erase contest and player names.`;
+    S.helpMessage = `Create a contest with New..., or copy a shared contest with Download.... Import and Export move score data. Erase removes only the local copy.`;
   }
   save();render();
 }
 
 function resetForNewGame(){
   S.scores=[0,0];S.handScores=[0,0];S.display='';S.records=[];
+  S.pendingScoreEntryId=null;
+  S.lastGameRecentScores=[];
   S.gameOver=false;S.pendingWin=false;S.phase='start';
   S.starterSelection=true;
   S.firstPlayer=-1;S.handFirstPlayer=-1;S.handNum=0;
   S.lastAdded=['',''];S.showFirstPlayer=false;S.editingIdx=-1;
-  S.status='';S.statusUntil=0;S.gameEndMessage='';S.highestDoublePlayer=-1;S.tab=0;
+  S.status='';S.statusUntil=0;S.gameEndMessage='';S.lastGameEndStatus='';S.highestDoublePlayer=-1;S.tab=0;
   save();render();
 }
 
 function pressKey(v){
+  if(S.phase==='start'){
+    notifyStarterPrompt();
+    return;
+  }
   if(waitingForHighDouble()){
     notifyHighDoublePrompt();
     return;
@@ -474,12 +1803,19 @@ function pressKey(v){
   const hadPlayerHighlight = S.starterSelection || S.showFirstPlayer;
   clearPlayerHighlights();
   S.display+=v;
+  updatePendingScoreEntry();
   if(hadPlayerHighlight){save();render();return;}
+  save();
+  render();
   const el=document.getElementById('display-bar');
   if(el){el.textContent=S.display;el.className='display-bar';}
 }
 
 function delKey(){
+  if(S.phase==='start'){
+    notifyStarterPrompt();
+    return;
+  }
   if(waitingForHighDouble()){
     notifyHighDoublePrompt();
     return;
@@ -487,12 +1823,16 @@ function delKey(){
   const hadPlayerHighlight = S.starterSelection || S.showFirstPlayer;
   clearPlayerHighlights();
   S.display=S.display.slice(0,-1);
+  updatePendingScoreEntry();
   if(hadPlayerHighlight){save();render();return;}
+  save();
+  render();
   const el=document.getElementById('display-bar');
   if(el){el.textContent=S.display||'0';el.className='display-bar'+(S.display?'':' dim');}
 }
 
 function tapPlayer(i){
+  const startingNewGame = S.phase==='end';
   clearPlayerHighlights();
   if (S.phase==='end') {
     S.scores = [0, 0];
@@ -513,11 +1853,12 @@ function tapPlayer(i){
     S.statusUntil = 0;
     S.helpMessage = '';S.helpTab = -1;
     S.gameEndMessage = '';
+    S.lastGameEndStatus = '';
     S.highestDoublePlayer = -1;
     S.tab = 0;
   }
   if(S.gameOver)return;
-  const pts=parseInt(S.display)||0;
+  const pts=S.phase==='start' ? 0 : parseInt(S.display)||0;
   if(S.phase==='start'){
     S.scores=[0,0];
     S.handScores=[0,0];
@@ -527,20 +1868,24 @@ function tapPlayer(i){
     S.firstPlayer=starter;
     S.handFirstPlayer=starter;
     S.handNum=1;
-    S.showFirstPlayer=false;
+    S.showFirstPlayer=true;
     if(pts>0){
       S.scores[i]+=pts;S.handScores[i]+=pts;
       S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
       const rowId = S.nextScoreRowId++;
-      S.records.push({id: rowId, who:i,pts,time:ts(),type:'score',hand:1,totalAfter:[S.scores[0],S.scores[1]]});
+      const record={id:rowId,who:i,pts,time:ts(),type:'score',hand:1,totalAfter:[S.scores[0],S.scores[1]]};
+      S.records.push(record);
+      addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:record.time});
       if(S.scores[i]>=S.target)S.pendingWin=true;
     }
     S.display='';S.phase='play';
     S.status='';S.statusUntil=0;S.helpMessage='';S.helpTab=-1;
+    if(startingNewGame) S.lastGameEndStatus='';
     save();render();return;
   }
   if(pts<=0){
     S.display='';
+    updatePendingScoreEntry();
     const el=document.getElementById('display-bar');
     if(el){el.textContent='0';el.className='display-bar dim';}
     return;
@@ -550,76 +1895,104 @@ function tapPlayer(i){
   S.scores[i]+=pts;S.handScores[i]+=pts;
   S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
   const rowId = S.nextScoreRowId++;
-  S.records.push({id: rowId, who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]});
+  const record={id:rowId,who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]};
+  S.records.push(record);
+  assignPendingScoreEntry(rowId,pts,S.names[i]);
+  if(!S.scoreHistory.some(entry=>entry.id===rowId)){
+    addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:record.time});
+  }
   if(S.scores[i]>=S.target)S.pendingWin=true;
   S.display='';
   save();render();
 }
 
-function callDomino(){
-  clearStarterSelection();
-  if(S.phase!=='play'||S.gameOver){
-    setStatus(highDoublePrompt());
+function callDomino(event){
+  if(S.phase==='start'){
+    notifyStarterPrompt();
     return;
   }
+  if(waitingForHighDouble()){
+    notifyHighDoublePrompt();
+    return;
+  }
+  clearStarterSelection();
+  if(S.phase!=='play'||S.gameOver){
+    return;
+  }
+
+  if(S.pendingScoreEntryId){
+    S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==S.pendingScoreEntryId);
+    S.pendingScoreEntryId=null;
+  }
+  S.display='';
+  S.lastAdded=['',''];
   
-  const scoreTied = S.scores[0] === S.scores[1];
-  const tiedGame = S.pendingWin && scoreTied;
-  const gameEnds = S.pendingWin && !scoreTied;
+  const gameEnds = S.pendingWin && S.scores[0] !== S.scores[1];
   const handTotals = [S.handScores[0], S.handScores[1]];
   
   // Record the domino call
-  S.records.push({
+  const dominoRecord={
     id: S.nextScoreRowId++,
     who: -1, pts: 0, time: ts(), type: 'domino', hand: S.handNum,
     totalAfter: [S.scores[0], S.scores[1]],
     handTotals, gameEnds
+  };
+  S.records.push(dominoRecord);
+  const handWinner = handTotals[0] === handTotals[1] ? -1 : (handTotals[0] > handTotals[1] ? 0 : 1);
+  addScoreHistoryEntry({
+    id:dominoRecord.id,
+    kind:'hand',
+    scores:handTotals,
+    label:handWinner < 0 ? 'tied hand' : `${S.names[handWinner]} hand`
   });
-  S.shouldScrollHistory = true;
-  
-  // Build hand winner message
-  let handMsg = '';
-  if (handTotals[0] === handTotals[1]) {
-    handMsg = `A ${handTotals[0]} ${handTotals[1]} tied hand`;
-  } else {
-    const handWinner = handTotals[0] > handTotals[1] ? 0 : 1;
-    const handWinnerName = escapeHTML(S.names[handWinner]);
-    handMsg = `${handWinnerName} won that hand ${Math.max(handTotals[0], handTotals[1])} ${Math.min(handTotals[0], handTotals[1])}`;
-  }
-  
-  let msg = handMsg;
+
   S.gameEndMessage = '';
+  let flashIndex=-1;
   
-  // If game is ending, add game info
   if (gameEnds) {
     S.pendingWin = false;
     
     if (S.scores[0] !== S.scores[1]) {
-      // Game winner
       const gameWinner = S.scores[0] > S.scores[1] ? 0 : 1;
-      const handWinner = handTotals[0] > handTotals[1] ? 0 : (handTotals[0] === handTotals[1] ? -1 : 1);
-      const gameWinnerName = escapeHTML(S.names[gameWinner]);
-      const connector = (handWinner === gameWinner) ? ' and ' : ' but ';
-      msg = handMsg + connector + gameWinnerName + ' wins the game.\nClick player with high double to start new game.';
-      S.gameEndMessage = msg;
-      
-      // Record and save game end
-      S.records.push({
-        who: -1, pts: 0, time: ts(), type: 'gameover',
+      const now = new Date();
+      const finishedGameKey=formatIsoDate(now);
+      const gameoverRecord={
+        id:S.nextScoreRowId++,
+        who:-1,pts:0,time:ts(),type:'gameover',
         finalScores: [S.scores[0], S.scores[1]], winnerIdx: gameWinner, winnerName: S.names[gameWinner]
+      };
+      S.records.push(gameoverRecord);
+      addScoreHistoryEntry({
+        id:gameoverRecord.id,
+        kind:'game',
+        gameKey:finishedGameKey,
+        scores:[S.scores[0],S.scores[1]],
+        label:`${S.names[gameWinner]} game`
       });
       S.pastGames.unshift({
-        time: ds(), names: [S.names[0], S.names[1]],
-        scores: [S.scores[0], S.scores[1]], winnerIdx: gameWinner
+        time: ds(now), date: formatIsoDate(now), names: [S.names[0], S.names[1]],
+        scores: [S.scores[0], S.scores[1]], winnerIdx: gameWinner,
+        scorekeeper:S.scorekeeperName.trim() || S.names[0]
       });
+      queueFinishedGame(now);
+      S.gameOver = true;
+      S.phase = 'end';
+      S.showFirstPlayer = false;
+      END_SCORE_HOLD = [S.scores[0], S.scores[1]];
+      S.scores = [0, 0];
+      flashIndex=gameWinner;
+    } else {
+      const gameoverRecord={
+        id:S.nextScoreRowId++,
+        who:-1,pts:0,time:ts(),type:'gameover',
+        finalScores:[S.scores[0],S.scores[1]],winnerIdx:-1,winnerName:''
+      };
+      S.records.push(gameoverRecord);
+      addScoreHistoryEntry({id:gameoverRecord.id,kind:'game',scores:[S.scores[0],S.scores[1]],label:'tied game'});
       S.gameOver = true;
       S.phase = 'end';
       S.showFirstPlayer = false;
     }
-  }
-
-  if (tiedGame) {
-    msg = 'Tied score, play another hand.';
   }
 
   if (!gameEnds) {
@@ -631,55 +2004,82 @@ function callDomino(){
     S.showFirstPlayer = true;
   }
   
-  // Always show the message
   S.handScores = [0, 0];
   S.lastAdded = ['', ''];
   S.display = '';
   S.helpContext = 'play';
-  setStatus(msg, 15000);
+  if(S.phase==='end'){
+    S.lastGameRecentScores=S.records.filter(record=>record.type==='score').slice(-4).map(record=>({...record}));
+  }
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
   save();
   render();
+  if(flashIndex>=0) flashWinner(flashIndex);
 }
 
 function recalcTotals(){
   const running=[0,0];
+  const handRunning=[0,0];
   for(const rec of S.records){
     if(rec.type==='score'){
       running[rec.who]+=rec.pts;
+      handRunning[rec.who]+=rec.pts;
       rec.totalAfter=[running[0],running[1]];
+      const historyEntry=S.scoreHistory.find(entry=>entry.id===rec.id);
+      if(historyEntry) historyEntry.points=rec.pts;
     } else if(rec.type==='domino'){
       rec.totalAfter=[running[0],running[1]];
+      rec.handTotals=[...handRunning];
+      const historyEntry=S.scoreHistory.find(entry=>entry.id===rec.id);
+      if(historyEntry){
+        historyEntry.scores=[...handRunning];
+        const winner=handRunning[0]===handRunning[1]?-1:(handRunning[0]>handRunning[1]?0:1);
+        historyEntry.label=winner<0?'tied':`${S.names[winner]} takes hand`;
+      }
+      handRunning[0]=0;
+      handRunning[1]=0;
       if(rec.gameEnds){running[0]=0;running[1]=0;}
     } else if(rec.type==='gameover'){
       rec.finalScores=[running[0],running[1]];
+      const historyEntry=S.scoreHistory.find(entry=>entry.id===rec.id);
+      if(historyEntry) historyEntry.scores=[...running];
       running[0]=0;running[1]=0;
     }
   }
   S.scores=[running[0],running[1]];
+  S.handScores=[...handRunning];
   S.pendingWin=S.scores[0]>=S.target||S.scores[1]>=S.target;
 }
 
-function deleteRecord(idx){
+function deleteRecord(id){
+  if(S.phase==='end' || S.gameOver) return;
+  const idx = S.records.findIndex(record => record.id === id);
+  if(idx === -1) return;
   S.records.splice(idx,1);
+  S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==id);
   recalcTotals();S.gameOver=false;S.pendingWin=false;
   save();render();
 }
 
 function deleteScore(id){
+  if(S.phase==='end' || S.gameOver) return;
   const idx = S.records.findIndex(r => r.id === id);
   if (idx === -1) return;
-  const row = document.querySelector(`.hist-mini-row[data-score-id="${id}"]`);
+  const row = document.querySelector(`.hist-mini-row[data-history-id="${id}"]`);
   if (row) {
     row.classList.add('removing');
     setTimeout(() => {
-      deleteRecord(idx);
+      deleteRecord(id);
     }, 220);
   } else {
-    deleteRecord(idx);
+    deleteRecord(id);
   }
 }
 
-function patchMiniHistory(recentScores) {
+function patchMiniHistory(historyEntries) {
   const statusTextContainer = document.querySelector('.status-bar .status-text');
   if (!statusTextContainer) return;
   let list = statusTextContainer.querySelector('.hist-mini');
@@ -688,57 +2088,71 @@ function patchMiniHistory(recentScores) {
     statusTextContainer.innerHTML = '<div class="hist-mini"></div>';
     list = statusTextContainer.querySelector('.hist-mini');
   }
-
-  const existingRowMap = new Map();
-  list.querySelectorAll('.hist-mini-row').forEach(row => {
-    const id = Number(row.dataset.scoreId);
-    if (!isNaN(id)) existingRowMap.set(id, row);
-  });
-
-  const targetIds = new Set(recentScores.map(r => r.id));
-
-  // 1. Mark and remove rows that are no longer in recentScores (e.g. pushed off top or deleted)
-  existingRowMap.forEach((row, id) => {
-    if (!targetIds.has(id)) {
-      if (!row.classList.contains('removing') && !row.classList.contains('exiting-top')) {
-        row.classList.add('exiting-top');
-        setTimeout(() => {
-          if (row.parentNode) row.parentNode.removeChild(row);
-        }, 280);
+  list.onclick=event=>event.stopPropagation();
+  const oldScrollTop=list.scrollTop;
+  const wasAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<8;
+  const nextRows=historyEntries.map(entry=>{
+    const row=document.createElement('div');
+    row.className='hist-mini-row';
+    row.dataset.historyId=String(entry.id);
+    if(entry.kind==='score'){
+      const record=S.records.find(current=>current.id===entry.id && current.type==='score');
+      if(record && !S.gameOver && S.phase!=='end'){
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='hist-mini-x';
+        button.textContent='×';
+        button.setAttribute('aria-label','Delete score');
+        button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
+        row.appendChild(button);
+      }else if(entry.pending){
+        const blank=document.createElement('span');
+        blank.className='hist-mini-old';
+        blank.textContent='';
+        blank.setAttribute('aria-label','Score awaiting player');
+        row.appendChild(blank);
+      }else{
+        const old=document.createElement('span');
+        old.className='hist-mini-old';
+        old.textContent='-';
+        old.setAttribute('aria-label','Previous game score');
+        row.appendChild(old);
       }
-    }
-  });
-
-  // 2. Insert new rows or update existing rows
-  recentScores.forEach(rec => {
-    let row = existingRowMap.get(rec.id);
-    if (row) {
-      if (!row.classList.contains('removing') && !row.classList.contains('exiting-top')) {
-        const ptsEl = row.querySelector('.hist-mini-pts');
-        const nameEl = row.querySelector('.hist-mini-name');
-        if (ptsEl && ptsEl.textContent !== String(rec.pts)) ptsEl.textContent = rec.pts;
-        if (nameEl && nameEl.textContent !== S.names[rec.who]) nameEl.textContent = escapeHTML(S.names[rec.who]);
+      const points=document.createElement('span');
+      points.className='hist-mini-pts';
+      points.textContent=String(entry.points);
+      const name=document.createElement('span');
+      name.className='hist-mini-name';
+      name.textContent=entry.playerName || '';
+      row.append(points,name);
+    }else{
+      if(entry.kind==='hand'){
+        const icon=document.createElement('img');
+        icon.className='hist-mini-icon';
+        icon.src='domino.svg';
+        icon.alt='Hand';
+        row.appendChild(icon);
+      }else{
+        const icon=document.createElement('span');
+        icon.className='hist-mini-icon';
+        icon.textContent='★';
+        icon.setAttribute('aria-label','Game');
+        row.appendChild(icon);
       }
-    } else {
-      row = document.createElement('div');
-      row.className = 'hist-mini-row entering';
-      row.dataset.scoreId = rec.id;
-      row.innerHTML = `
-        <span class="hist-mini-x" onclick="event.stopPropagation();deleteScore(${rec.id})">&#10005;</span>
-        <span class="hist-mini-pts">${rec.pts}</span>
-        <span class="hist-mini-name">${escapeHTML(S.names[rec.who])}</span>
-      `;
-      list.appendChild(row);
-
-      // Force synchronous reflow to register initial state
-      void row.offsetHeight;
-
-      requestAnimationFrame(() => {
-        row.classList.remove('entering');
-        row.classList.add('enter-active');
-      });
+      const pair=document.createElement('span');
+      pair.className='hist-mini-pair';
+      pair.textContent=(entry.scores || []).join('/');
+      const label=document.createElement('span');
+      label.className='hist-mini-label';
+      label.textContent=entry.label || '';
+      row.append(pair,label);
     }
+    return row;
   });
+  list.replaceChildren(...nextRows);
+  if(S.shouldScrollHistory || wasAtBottom) list.scrollTop=list.scrollHeight;
+  else list.scrollTop=oldScrollTop;
+  S.shouldScrollHistory=false;
 }
 
 function startEdit(idx){
@@ -765,9 +2179,11 @@ function commitEdit(idx){
 function cancelEdit(){S.editingIdx=-1;render();}
 
 function getExportText(){
-  const lines = [S.names.join(' | ')];
+  const lines = [`Date,${S.names[0]},${S.names[1]}`];
   (S.pastGames || []).forEach(g => {
-    lines.push(`${g.time} ${g.scores[0]} ${g.scores[1]}`);
+    const norm = normalizeGameDate(g.date || g.time || '');
+    const scores = Array.isArray(g.scores) ? g.scores : [Number(g.p1_score || 0), Number(g.p2_score || 0)];
+    lines.push(`${norm.date},${scores[0]},${scores[1]}`);
   });
   return lines.join('\n');
 }
@@ -775,84 +2191,219 @@ function getExportText(){
 function copyExport(){
   const data=getExportText();
   const count = (S.pastGames || []).length;
-  const statusEl=document.getElementById('copy-status');
-  const taEl=document.getElementById('export-textarea');
+  S.optionsDataMode='export';
+  S.optionsDataText=data;
+  save();
+  render();
+  setStatus(`${count} scores in Data, copy and paste to save`,0);
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(data).then(()=>{
-      setStatus(`${count} games exported to clipboard`, 3000);
+      if(S.optionsDataMode==='export') setStatus(`${count} scores in Data, copy and paste to save`,0);
     }).catch(()=>{
-      if(taEl){taEl.style.display='block';taEl.value=data;taEl.focus();taEl.select();}
+      if(S.optionsDataMode!=='export') return;
+      setStatus(`${count} scores in Data, copy and paste to save`,0);
+      selectExportData();
     });
   } else {
-    if(taEl){taEl.style.display='block';taEl.value=data;taEl.focus();taEl.select();}
+    setStatus(`${count} scores in Data, copy and paste to save`,0);
+    selectExportData();
   }
 }
 
-function doImport(){
-  const ta=document.getElementById('import-textarea');
-  if(!ta||!ta.value.trim())return;
-  try{
-    const lines = ta.value.trim().split('\n');
-    if(lines.length < 1) return;
-    const names = lines[0].split('|').map(n => n.trim());
-    if(names.length !== 2) { setStatus('Invalid first line: must be "Player 1 | Player 2"'); return; }
-    
-    const games = [];
-    for(let i=1; i<lines.length; i++) {
-      const parts = lines[i].trim().split(/\s+/);
-      if(parts.length < 3) continue;
-      let s1, s2, time;
-      if (parts.length >= 4 && parts[1].includes(':')) {
-        time = parts[0] + ' ' + parts[1];
-        s1 = parseInt(parts[2]);
-        s2 = parseInt(parts[3]);
-      } else {
-        time = parts[0];
-        s1 = parseInt(parts[1]);
-        s2 = parseInt(parts[2]);
-      }
-      if(isNaN(s1) || isNaN(s2)) continue;
-      games.push({
-        time,
-        names,
-        scores: [s1, s2],
-        winnerIdx: s1 >= s2 ? 0 : 1
-      });
-    }
-    
-    const key = getContestKey(names);
-    const exists = !!S.contests[key];
-    S.showNewContestInputs = false;
-    switchContest(names);
-    if (!exists) {
-      S.pastGames = games;
-    } else {
-      S.pastGames = [...games, ...S.pastGames];
-    }
-    
-    updateContest();
-    save(); render();
-    document.getElementById('import-area').style.display='none';
-    setStatus(`${games.length} games imported`, 3000);
-  }catch(err){setStatus('Could not parse data — check the format and try again.');}
+function selectExportData(){
+  const taEl=document.getElementById('options-data');
+  if(taEl){taEl.focus();taEl.select();}
 }
 
-function clearScores(){
-  const keyToDelete = getContestKey(S.names);
-  delete S.contests[keyToDelete];
-  const keys = Object.keys(S.contests);
-  if (keys.length > 0) {
-    switchContest(S.contests[keys[0]].names, true);
-    setStatus('Contest deleted', 3000);
-  } else {
-    S.names = ['', ''];
-    resetForNewGame();
-    S.tab = 2;
-    S.showNewContestInputs = true;
+async function appendContestDataToCloud(games, names, expectedEpoch) {
+  const contest = getContestKey(names);
+  const config=getBackupConfig(contest);
+  const url = getBackupUrl(contest);
+  if (!config.enabled || !url || !config.sheetName || !games.length) return {ok:true,conflicts:0};
+  if(typeof expectedEpoch === 'undefined') expectedEpoch = getClearEpoch(contest);
+  return withContestLock(contest, async () => {
+    if(expectedEpoch !== getClearEpoch(contest)) return null;
+    const currentConfig=getBackupConfig(contest);
+    if(!currentConfig.enabled || currentConfig.sheetName!==config.sheetName || currentConfig.url!==url) return {ok:false,conflicts:0};
+    const payloadGames = games.map(game => ({
+      date: normalizeGameDate(game.date || game.time || '').date,
+      p1_score: Number(game.scores ? game.scores[0] : (game.p1_score || 0)),
+      p2_score: Number(game.scores ? game.scores[1] : (game.p2_score || 0)),
+      scorekeeper:String(game.scorekeeper || config.scorekeeper || names[0])
+    }));
+    try {
+      const result=await cloudRequest('upload imported scores',url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
+        mode:'append',sheet:config.sheetName,names:[...names],games:payloadGames
+      })});
+      if(Number(result.conflicts || 0) > 0 && contest===getContestKey(S.names)){
+        setStatus(`Cloud kept its existing score for ${result.conflicts} timestamp conflict${Number(result.conflicts)===1?'':'s'}.`,7000,'error');
+      }
+      return {ok:true,conflicts:Number(result.conflicts || 0)};
+    } catch (e) {
+      saveCloudSyncDiagnostic(e,contest,config,'upload imported scores');
+      const pending = readPendingGames();
+      payloadGames.forEach(game => {
+        const pendingGame = {...game,contest,names:[...names]};
+        if(!pending.some(item => item.contest === contest && gameKey(item) === gameKey(pendingGame))) pending.push(pendingGame);
+      });
+      writePendingGames(pending);
+      return {ok:false,conflicts:0};
+    }
+  });
+}
+
+async function doImport(){
+  const ta=document.getElementById('options-data');
+  if(!ta||!ta.value.trim()){
+  setStatus('Paste score data into Data before importing.',0,'error');
+    return;
+  }
+  S.optionsDataText=ta.value;
+  try{
+    const rawLines = ta.value.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if(rawLines.length < 1) return;
+
+    const parseCsv = line => line.split(',').map(part => part.trim());
+    const firstLine = parseCsv(rawLines[0]);
+    let names = [];
+    let games = [];
+
+    if (firstLine[0] && firstLine[0].toLowerCase() === 'date') {
+      names = [firstLine[1] || '', firstLine[2] || ''];
+      if (!names[0] || !names[1]) {
+        setStatus('Invalid CSV header: expected date,Player 1,Player 2',5000,'error');
+        return;
+      }
+      for(let i=1; i<rawLines.length; i++) {
+        const row = parseCsv(rawLines[i]);
+        if(row.length < 3) continue;
+        const dateValue = row[0];
+        const s1 = parseInt(row[1], 10);
+        const s2 = parseInt(row[2], 10);
+        if(!dateValue || isNaN(s1) || isNaN(s2)) continue;
+        const norm = normalizeGameDate(dateValue);
+        games.push({
+          time: norm.time,
+          date: norm.date,
+          names: [...names],
+          scores: [s1, s2],
+          winnerIdx: s1 >= s2 ? 0 : 1
+        });
+      }
+    } else {
+      names = rawLines[0].split('|').map(n => n.trim());
+      if(names.length !== 2 || !names[0] || !names[1]) {
+        setStatus('Invalid first line: use "date,Player 1,Player 2" or the legacy "Player 1 | Player 2" format',5000,'error');
+        return;
+      }
+      for(let i=1; i<rawLines.length; i++) {
+        const line = rawLines[i];
+        const parts = line.split(/\s+/);
+        if(parts.length < 3) continue;
+
+        const s2 = parseInt(parts[parts.length - 1], 10);
+        const s1 = parseInt(parts[parts.length - 2], 10);
+        if(isNaN(s1) || isNaN(s2)) continue;
+
+        const rawDate = parts.slice(0, parts.length - 2).join(' ');
+        const norm = normalizeGameDate(rawDate);
+
+        games.push({
+          time: norm.time,
+          date: norm.date,
+          names: [...names],
+          scores: [s1, s2],
+          winnerIdx: s1 >= s2 ? 0 : 1
+        });
+      }
+    }
+
+    if(rawLines.length > 1 && games.length === 0) {
+      setStatus('No valid games found — expected date,score1,score2 rows',5000,'error');
+      return;
+    }
+    
+    const targetNames=names.map(name => name.trim());
+    if(getContestKey(targetNames)!==getContestKey(S.names)){
+      setStatus('The data header must match the selected contest.',0,'error');
+      return;
+    }
+    const normalizedGames = games.map(game => ({...game, names:targetNames}));
+    const uniqueGames = [];
+    const seenKeys = new Set();
+    for (const game of normalizedGames) {
+      const key = gameKey(game);
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      uniqueGames.push(game);
+    }
+    const contest = getContestKey(targetNames);
+    const importEpoch = getClearEpoch(contest);
+    const importResult = await withContestLock(contest, () => {
+      if(importEpoch !== getClearEpoch(contest)) return null;
+      const isActive = getContestKey(S.names) === contest;
+      const storedContest = S.contests[contest];
+      const previousGames = isActive ? (S.pastGames || []) : (storedContest?.pastGames || readStoredContestGames(contest));
+      const previous = mergeGameLists(previousGames, []);
+      const previousByTimestamp = new Map(previous.map(game => [gameKey(game), game]));
+      const added = uniqueGames.filter(game => !previousByTimestamp.has(gameKey(game)));
+      const conflicts = uniqueGames.filter(game => {
+        const current = previousByTimestamp.get(gameKey(game));
+        if(!current) return false;
+        const existingScores = gameScores(current);
+        const importedScores = gameScores(game);
+        return existingScores[0] !== importedScores[0] || existingScores[1] !== importedScores[1];
+      }).length;
+      const merged = mergeGameLists(previous, uniqueGames);
+      if(!S.contests[contest]) S.contests[contest] = createEmptyContest(targetNames);
+      S.contests[contest].pastGames = merged;
+      if(isActive) {
+        S.pastGames = merged;
+        updateContest();
+      }
+      S.optionsDataMode='empty';
+      S.optionsDataText='';
+      S.optionsDataDirty=false;
+      save();
+      render();
+      return {added, conflicts};
+    });
+    if(importResult === null){setStatus('Import canceled because contest scores were cleared.',5000,'error');return;}
+    S.showNewContestInputs=false;
+    switchContest(targetNames);
+    if (getBackupConfig(contest).enabled && getBackupUrl(contest) && importResult.added.length) {
+      const synced = await appendContestDataToCloud(importResult.added, targetNames, importEpoch);
+      if(synced === null){setStatus('Scores were cleared before cloud sync completed.',5000,'error');return;}
+      if(!synced.ok){setStatus('Scores added locally, but cloud sync failed.',5000,'error');return;}
+      if(synced.conflicts){setStatus(`Scores added locally; the server kept ${synced.conflicts} existing score${synced.conflicts===1?'':'s'} for timestamp conflicts.`,7000,'error');return;}
+    }
+    if(importEpoch !== getClearEpoch(contest)){setStatus('Scores were cleared before import completed.',5000,'error');return;}
+    S.optionsDataMode='empty';
+    S.optionsDataText='';
+    const submitted = Math.max(0, rawLines.length - 1);
+    const invalidRows = submitted - games.length;
+    const importSummary = `Added ${importResult.added.length} of ${submitted} score${submitted === 1 ? '' : 's'} to ${targetNames[0]} vs ${targetNames[1]}.` +
+      (importResult.conflicts ? ` Kept ${importResult.conflicts} existing local timestamp conflict${importResult.conflicts === 1 ? '' : 's'}.` : '') +
+      (invalidRows > 0 ? ` Ignored ${invalidRows} invalid row${invalidRows === 1 ? '' : 's'}.` : '');
     save();
     render();
-    setStatus('Contest deleted', 3000);
-  }
+    setStatus(importSummary,3000,importResult.conflicts || invalidRows>0?'error':'info');
+  }catch(err){setStatus('Could not parse data — check the format and try again.',5000,'error');}
+}
+
+function cancelImport(){
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
+  save();
+  render();
+}
+
+async function clearScores(){
+  beginClearConfirmation();
 }
 
 function handleContestChange(val) {
@@ -861,14 +2412,18 @@ function handleContestChange(val) {
     S.showNewContestInputs = true;
     S.hideNewContestHelp = false;
     S.newNames = ['', ''];
-    clearStatus();
-    setTimeout(() => {
-      const inp = document.getElementById('new-name-0');
-      if(inp) { inp.focus(); inp.select(); }
-    }, 150);
+    S.optionsDataMode='new-contest';
+    S.optionsDataText='';
+    save();
+    render();
+    setStatus('Add player names and press Add.');
+  } else if (val === '__DOWNLOAD__') {
+    beginCloudDownload();
   } else if (val) {
     S.showNewContestInputs = false;
     S.newNames = ['', ''];
+    S.optionsDataMode='empty';
+    S.optionsDataText='';
     switchContest(S.contests[val].names);
   }
 }
@@ -876,11 +2431,16 @@ function handleContestChange(val) {
 function cancelNewContest() {
   const hasContests = Object.keys(S.contests).length > 0;
   if (!hasContests) {
+    S.optionsDataMode='empty';
+    S.optionsDataText='';
+    S.showNewContestInputs=false;
     render();
     return;
   }
   S.showNewContestInputs = false;
   S.newNames = ['', ''];
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
   const target = (S.lastNames && (S.lastNames[0] || S.lastNames[1])) 
     ? S.lastNames 
     : S.contests[Object.keys(S.contests)[0]].names;
@@ -888,6 +2448,11 @@ function cancelNewContest() {
 }
 
 function switchContest(newNames, skipCurrentUpdate = false) {
+  stopStatsYearAnimation();
+  S.pendingScoreEntryId=null;
+  if(winnerFlashTimer) clearTimeout(winnerFlashTimer);
+  winnerFlashTimer=null;
+  winnerFlashIdx=-1;
   if (!skipCurrentUpdate) updateContest();
   const key = getContestKey(newNames);
   const c = S.contests[key];
@@ -895,6 +2460,9 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.scores = c.scores;
     S.handScores = c.handScores;
     S.records = c.records;
+    S.scoreHistory = truncateScoreHistory(c.scoreHistory || [], c.records || []);
+    S.scorekeeperName = c.scorekeeperName || '';
+    S.lastGameRecentScores = c.lastGameRecentScores || [];
     S.pastGames = c.pastGames;
     S.target = c.target;
     S.gameOver = c.gameOver;
@@ -906,11 +2474,16 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.pendingWin = c.pendingWin;
     S.starterSelection = typeof c.starterSelection === 'boolean' ? c.starterSelection : c.phase === 'start';
     S.highestDoublePlayer = c.highestDoublePlayer;
+    S.lastGameEndStatus = c.lastGameEndStatus || '';
     S.theme = c.theme || 'system';
+    S.alternate = typeof c.alternate === 'boolean' ? c.alternate : true;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
     S.records = [];
+    S.scoreHistory = [];
+    S.scorekeeperName = '';
+    S.lastGameRecentScores = [];
     S.pastGames = [];
     S.gameOver = false;
     S.phase = 'start';
@@ -921,77 +2494,219 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.pendingWin = false;
     S.starterSelection = true;
     S.highestDoublePlayer = -1;
+    S.lastGameEndStatus = '';
+    S.alternate = true;
   }
   S.names = [...newNames];
+  S.statsYear = 'all';
+  S.statsYearError = '';
   S.newNames = ['', ''];
+  S.helpMessage = '';
+  S.helpTab = -1;
   S.gameEndMessage = '';
   S.status = '';
   S.statusUntil = 0;
   S.showFirstPlayer = false;
+  S.optionsDataMode='empty';
+  S.optionsDataText='';
+  S.optionsDataDirty=false;
+  const backupConfig=getBackupConfig(key);
+  S.cloudSheetName=backupConfig.sheetName;
+  S.cloudScorekeeper=backupConfig.scorekeeper;
+  S.backupEnabled=backupConfig.enabled;
+  S.scriptVersion=backupConfig.scriptVersion;
+  S.scoreHistory=ensureGameHistoryEntries(S.pastGames,S.names,S.scoreHistory);
   updateContest();
   applyTheme();
+  save();
+  render();
+  if(S.backupEnabled && !startupLoading) syncActiveContest();
+}
+
+function setOptionsTab(tab){
+  S.optionsTab=tab;
+  S.optionsDataMode='empty';
+  S.optionsDataDirty=false;
+  S.clearConfirm=null;
+  S.status='';
+  S.statusUntil=0;
+  S.helpMessage='';
+  S.helpTab=-1;
+  if(tab==='cloud'){
+    const config=getBackupConfig();
+    S.cloudSheetName=config.sheetName;
+    S.cloudScorekeeper=config.scorekeeper;
+  }
+  save();
+  render();
+}
+
+function toggleAlternate(enabled){
+  S.alternate=enabled;
+  if(!enabled){
+    S.starterSelection=false;
+    S.showFirstPlayer=false;
+    S.status='';
+    S.statusUntil=0;
+  }
   save();
   render();
 }
 
 function setTab(t){
+  stopStatsYearAnimation();
   S.editingIdx=-1;
   S.tab=t;
+  S.status='';
+  S.statusUntil=0;
+  S.gameEndMessage='';
+  S.helpMessage='';
+  S.helpTab=-1;
+  S.clearConfirm=null;
   if (t === 2 && (S.names[0] || S.names[1])) {
     S.showNewContestInputs = false;
+    S.optionsDataMode='empty';
+    S.optionsDataDirty=false;
+    if(S.optionsTab==='cloud'){
+      const config=getBackupConfig();
+      S.cloudSheetName=config.sheetName;
+      S.cloudScorekeeper=config.scorekeeper;
+    }
   }
+  save();
+  render();
+}
+
+function gameYear(game){
+  const rawDate = game.date || game.time;
+  if(!rawDate) return null;
+  const date = normalizeGameDate(rawDate).date;
+  const match = String(date).match(/^(\d{4})-/);
+  return match ? Number(match[1]) : null;
+}
+
+function getStatsYears(games){
+  return [...new Set(games.map(gameYear).filter(year => year !== null))].sort((a,b) => a-b);
+}
+
+function moveStatsYear(direction){
+  stopStatsYearAnimation();
+  const years = getStatsYears(S.pastGames || []);
+  if(!years.length) return;
+  const current = S.statsYear === 'all' ? -1 : years.indexOf(Number(S.statsYear));
+  if(current < 0) {
+    S.statsYear = direction > 0 ? years[0] : years[years.length - 1];
+  } else if(direction > 0) {
+    S.statsYear = current === years.length - 1 ? 'all' : years[current + 1];
+  } else {
+    S.statsYear = current === 0 ? 'all' : years[current - 1];
+  }
+  S.statsYearError = '';
+  save();
+  render();
+}
+
+function stopStatsYearAnimation(){
+  if(statsYearAnimationTimer!==null){
+    clearInterval(statsYearAnimationTimer);
+    statsYearAnimationTimer=null;
+  }
+}
+
+function startStatsYearAnimation(event){
+  if(event){
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  stopStatsYearAnimation();
+  const years=getStatsYears(S.pastGames || []);
+  if(years.length<3 || S.tab!==1) return;
+  if(S.statsYear==='all' || !years.includes(Number(S.statsYear))){
+    S.statsYear=years[0];
+    S.statsYearError='';
+    save();
+    render();
+  }
+  const currentIndex=years.indexOf(Number(S.statsYear));
+  if(currentIndex<0 || currentIndex===years.length-1) return;
+  statsYearAnimationTimer=setInterval(()=>{
+    const index=years.indexOf(Number(S.statsYear));
+    if(index<0 || index>=years.length-1){
+      stopStatsYearAnimation();
+      return;
+    }
+    S.statsYear=years[index+1];
+    S.statsYearError='';
+    save();
+    render();
+    if(index+1===years.length-1) stopStatsYearAnimation();
+  },1000);
+}
+
+function setStatsYear(value){
+  stopStatsYearAnimation();
+  if(value === '') {
+    S.statsYear = 'all';
+    S.statsYearError = '';
+    save();
+    render();
+    return;
+  }
+  const year = Number(value);
+  if(!Number.isInteger(year) || !getStatsYears(S.pastGames || []).includes(year)) {
+    S.statsYearError = 'Choose a year with recorded games.';
+    render();
+    return;
+  }
+  S.statsYear = year;
+  S.statsYearError = '';
+  save();
   render();
 }
 
 function render(){
   const appEl = document.getElementById('app');
   if (!appEl) return;
+  const existingScoresHistory = appEl.querySelector('.stats-scores-history');
+  const existingScoresHistoryScrollTop = existingScoresHistory ? existingScoresHistory.scrollTop : null;
   const activeId = document.activeElement ? document.activeElement.id : null;
-  if(S.status && Date.now()>S.statusUntil){S.status='';S.statusUntil=0;save();}
+  if(S.status && S.statusUntil && Date.now()>S.statusUntil){S.status='';S.statusUntil=0;save();}
   const tabIcons=[
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M4 12h16"/><path d="M12 4v16"/></svg>`,
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4a4 4 0 014 4 4 4 0 01-8 0 4 4 0 014-4z"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>`,
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>`
   ];
-  const tabNames=['Score','Stats','Options'];
+  const tabNames=['Score','Stats','Settings'];
   const hasContests = Object.keys(S.contests).length > 0;
   const contestActive = (S.names[0] || S.names[1]) && hasContests;
   
   const tabbar=tabNames.map((n,i)=>{
-    const isDisabled = (i === 0 || i === 1) && !contestActive;
-    return `<div class="tbtab ${S.tab===i?'active':''} ${isDisabled?'disabled':''}" onclick="${isDisabled?'':'setTab('+i+')'}">${tabIcons[i]}<span>${n}</span></div>`;
+    const unavailable = (i === 0 || i === 1) && !contestActive;
+    return `<div class="tbtab ${S.tab===i?'active':''} ${unavailable?'disabled':''}" onclick="${unavailable?'':'setTab('+i+')'}">${tabIcons[i]}<span>${n}</span></div>`;
   }).join('');
   
   let defaultStartStatus = '';
   const activeHelpMessage = S.helpTab === S.tab ? S.helpMessage : '';
-  if (!S.status && !activeHelpMessage) {
-    if ((waitingForHighDouble() || (S.phase === 'start' && S.starterSelection)) && S.tab === 0) {
-      defaultStartStatus = highDoublePrompt();
-    } else if (S.phase==='start' && S.tab === 2) {
-      if (S.showNewContestInputs && !S.hideNewContestHelp) defaultStartStatus = 'Add names to create a new contest.';
-      else defaultStartStatus = '';
-    }
-  }
-  const controlsDisabled = waitingForHighDouble();
-  const statusText = (S.tab === 0 ? S.gameEndMessage : '') || S.status || activeHelpMessage || defaultStartStatus;
-  const isNewContestHelp = !S.status && !activeHelpMessage && defaultStartStatus === 'Add names to create a new contest.';
-  const statusIcon = (S.status || activeHelpMessage || (S.tab === 0 && S.gameEndMessage)) ? '&#10003;' : '?';
-  const statusClick = (S.status || activeHelpMessage || (S.tab === 0 && S.gameEndMessage)) ? 'ackStatus()' : (isNewContestHelp ? 'S.hideNewContestHelp=true;render()' : 'showHelp()');
+  const controlsDisabled = waitingForHighDouble() || S.phase === 'start';
+  const statusText = S.status || activeHelpMessage || defaultStartStatus;
+  const isNewContestHelp = !S.status && !activeHelpMessage && defaultStartStatus === 'Add player names and press Add.';
+  const statusIcon = S.status || activeHelpMessage ? '&#10003;' : '?';
+  const statusClick = S.status || activeHelpMessage ? 'ackStatus()' : (isNewContestHelp ? 'S.hideNewContestHelp=true;render()' : 'showHelp()');
   
-  const recentScores = S.records.filter(r => r.type === 'score').slice(-4);
-  const showHistory = !S.status && !activeHelpMessage && (S.tab !== 0 || !S.gameEndMessage) && recentScores.length > 0;
+  const historyEntries = S.scoreHistory || [];
+  const showHistory = !S.status && !activeHelpMessage && historyEntries.length > 0;
 
   // Targeted DOM update for Tab 0 if already mounted
   const isTab0Mounted = S.tab === 0 && appEl.dataset.tab === '0' && appEl.querySelector('.scoreboard');
   if (isTab0Mounted) {
     const isStart = S.phase === 'start';
-    const highlightPlayers = S.starterSelection || waitingForHighDouble();
+    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
 
     // 1. Display bar
     const displayEl = document.getElementById('display-bar');
     if (displayEl) {
       displayEl.textContent = S.display || '0';
-      displayEl.className = 'display-bar' + (S.display ? '' : ' dim');
+    displayEl.className = 'display-bar hidden-entry';
     }
 
     // 2. Keypad
@@ -999,6 +2714,8 @@ function render(){
     keypadKeys.forEach(k => {
       if (k.classList.contains('domino-key')) {
         k.innerHTML = domTile();
+        if (controlsDisabled) k.classList.add('disabled');
+        else k.classList.remove('disabled');
       } else {
         if (controlsDisabled) k.classList.add('disabled');
         else k.classList.remove('disabled');
@@ -1010,11 +2727,12 @@ function render(){
     [0, 1].forEach(i => {
       const sc = scards[i];
       if (sc) {
-        sc.className = `scard ${highlightPlayers ? 'select-starter' : ''} ${(S.showFirstPlayer && S.firstPlayer === i) ? 'first-player' : ''}`;
+        sc.className = `scard ${highlightPlayers ? 'select-starter' : ''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : ''} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
         const pname = sc.querySelector('.pname');
         const scoreTot = sc.querySelector('.score-total');
         if (pname && pname.textContent !== S.names[i]) pname.textContent = S.names[i];
-        const val = String(isStart ? 0 : S.scores[i]);
+        const scoreValue = END_SCORE_HOLD ? END_SCORE_HOLD[i] : (isStart ? 0 : S.scores[i]);
+        const val = scoreValue > 0 ? String(scoreValue) : '';
         if (scoreTot && scoreTot.textContent !== val) scoreTot.textContent = val;
       }
     });
@@ -1032,7 +2750,7 @@ function render(){
         statusTextEl.classList.remove('empty');
       } else if (showHistory) {
         statusTextEl.classList.remove('empty');
-        patchMiniHistory(recentScores);
+        patchMiniHistory(historyEntries);
       } else {
         statusTextEl.innerHTML = defaultStartStatus ? escapeHTML(defaultStartStatus) : '&nbsp;';
         if (!defaultStartStatus) statusTextEl.classList.add('empty');
@@ -1050,31 +2768,31 @@ function render(){
   let content = '';
   if(S.tab===0){
     const isStart=S.phase==='start';
-    const highlightPlayers = S.starterSelection || waitingForHighDouble();
+    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
     const displayClass=S.display?'display-bar':'display-bar dim';
     const cards=[0,1].map(i=>`
-      <div class="scard ${highlightPlayers?'select-starter':''} ${(S.showFirstPlayer && S.firstPlayer === i) ? 'first-player' : ''}" onclick="tapPlayer(${i})">
+      <div class="scard ${highlightPlayers?'select-starter':''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i?'first-player':''} ${winnerFlashIdx===i?'winner-flash':''}" onclick="tapPlayer(${i})">
         <div class="pname">${escapeHTML(S.names[i])}</div>
-        <div class="score-total">${isStart ? 0 : S.scores[i]}</div>
+        <div class="score-total">${END_SCORE_HOLD ? (END_SCORE_HOLD[i] > 0 ? END_SCORE_HOLD[i] : '') : (!isStart && S.scores[i] > 0 ? S.scores[i] : '')}</div>
       </div>`).join('');
     const dominoLabel=domTile();
 
     const statusInner = statusText 
       ? escapeHTML(statusText).replace(/\n/g, '<br/>') 
-      : (showHistory ? '<div class="hist-mini"></div>' : (defaultStartStatus ? escapeHTML(defaultStartStatus) : '&nbsp;'));
+      : (showHistory ? '<div class="hist-mini"></div>' : '&nbsp;');
 
     content=`
+      <div class="scoreboard">${cards}</div>
       <div class="numpad-wrap">
-        <div id="display-bar" class="${displayClass}">${S.display||'0'}</div>
         <div class="keypad">
-          ${[1,2,3,4,5,6,7,8,9].map(n=>`<div class="key ${controlsDisabled?'disabled':''}" onclick="${controlsDisabled ? 'notifyHighDoublePrompt()' : 'pressKey(\''+n+'\')'}">${n}</div>`).join('')}
-          <div class="key del ${controlsDisabled?'disabled':''}" onclick="${controlsDisabled ? 'notifyHighDoublePrompt()' : 'delKey()'}">&#9003;</div>
-          <div class="key ${controlsDisabled?'disabled':''}" onclick="${controlsDisabled ? 'notifyHighDoublePrompt()' : 'pressKey(\'0\')'}">0</div>
-          <div class="key domino-key" onclick="callDomino()">${dominoLabel}</div>
+          ${[1,2,3,4,5,6,7,8,9].map(n=>`<div class="key ${controlsDisabled?'disabled':''}" onclick="pressKey('${n}')">${n}</div>`).join('')}
+          <div class="key del ${controlsDisabled?'disabled':''}" onclick="delKey()">&#9003;</div>
+          <div class="key ${controlsDisabled?'disabled':''}" onclick="pressKey('0')">0</div>
+          <div class="key domino-key ${controlsDisabled?'disabled':''}" onclick="callDomino(event)">${dominoLabel}</div>
         </div>
       </div>
-      <div class="scoreboard">${cards}</div>
-      <div class="status-bar" onclick="${statusClick}">
+      ${S.display ? `<div id="display-bar" class="${displayClass}">${S.display}</div>` : ''}
+      <div class="status-bar score-status" onclick="${statusClick}">
         <div class="status-text ${(!statusText && !showHistory && !defaultStartStatus) ? 'empty' : ''}">
           ${statusInner}
         </div>
@@ -1082,7 +2800,21 @@ function render(){
       </div>
     `;
   } else if(S.tab===1){
-    const games = S.pastGames || [];
+    const allGames = S.pastGames || [];
+    const statsYears = getStatsYears(allGames);
+    if(statsYears.length < 3) {
+        stopStatsYearAnimation();
+      S.statsYear = 'all';
+      S.statsYearError = '';
+    }
+    if(S.statsYear !== 'all' && !statsYears.includes(Number(S.statsYear))) {
+      S.statsYear = 'all';
+      S.statsYearError = '';
+    }
+    const games = S.statsYear === 'all'
+      ? allGames
+      : allGames.filter(game => gameYear(game) === Number(S.statsYear));
+    const orderedGames = games.slice().sort((a,b) => gameKey(a).localeCompare(gameKey(b)));
     const totalGames = games.length;
     const wins = [0, 0];
     const totals = [0, 0];
@@ -1090,13 +2822,15 @@ function render(){
     const hostMargins = [];
     const guestMargins = [];
 
-    games.slice().reverse().forEach(g => {
-      wins[g.winnerIdx]++;
-      totals[0] += g.scores[0];
-      totals[1] += g.scores[1];
-      const diff = Math.abs(g.scores[0] - g.scores[1]);
+    games.forEach(g => {
+      const winnerIdx = gameWinnerIdx(g);
+      const scores = gameScores(g);
+      wins[winnerIdx]++;
+      totals[0] += scores[0];
+      totals[1] += scores[1];
+      const diff = Math.abs(scores[0] - scores[1]);
       margins.push(diff);
-      if (g.winnerIdx === 0) hostMargins.push(diff);
+      if (winnerIdx === 0) hostMargins.push(diff);
       else guestMargins.push(diff);
     });
 
@@ -1125,13 +2859,14 @@ function render(){
     let runningWinsGuest = 0;
     let runningPointsHost = 0;
     let runningPointsGuest = 0;
-    games.forEach(g => {
-      if (g.winnerIdx === 0) runningWinsHost++;
+    orderedGames.forEach(g => {
+      const scores = gameScores(g);
+      if (gameWinnerIdx(g) === 0) runningWinsHost++;
       else runningWinsGuest++;
       cumulativeWinsHost.push(runningWinsHost);
       cumulativeWinsGuest.push(runningWinsGuest);
-      runningPointsHost += g.scores[0];
-      runningPointsGuest += g.scores[1];
+      runningPointsHost += scores[0];
+      runningPointsGuest += scores[1];
       cumulativePointsHost.push(runningPointsHost);
       cumulativePointsGuest.push(runningPointsGuest);
     });
@@ -1145,41 +2880,59 @@ function render(){
       const maxVal = Math.max(...points, 0);
       const range = maxVal - minVal || 1;
       const step = points.length > 1 ? (width - padding * 2) / (points.length - 1) : 0;
-      return points.map((value, index) => {
+      const mapped = points.map((value, index) => {
         const x = padding + step * index;
         const y = height - padding - ((value - minVal) / range) * (height - padding * 2);
-        return `${x},${y}`;
-      }).join(' L ');
+        return { x, y };
+      });
+      if (mapped.length === 1) {
+        const point = mapped[0];
+        return `M ${point.x} ${point.y} L ${point.x} ${point.y}`;
+      }
+      return `M ${mapped.map(point => `${point.x} ${point.y}`).join(' L ')}`;
     };
 
     // Prepare single-line lead series for games or points (host minus guest)
     const gameLeads = cumulativeWinsHost.map((v,i)=> v - (cumulativeWinsGuest[i]||0));
     const pointLeads = cumulativePointsHost.map((v,i)=> v - (cumulativePointsGuest[i]||0));
     const leadSeries = S.statsBox2 === 0 ? gameLeads : pointLeads;
-    const leadTitle = S.statsBox2 === 0 ? 'GAMES' : 'POINTS';
+    const leadTitle = ['GAMES', 'POINTS', 'SCORES'][S.statsBox2] || 'GAMES';
     const leadPath = makeLinePath(leadSeries, {width:320,height:70,padding:16});
+    const scoreHistory = orderedGames;
 
     const box3Titles = ['WIN MARGINS', `WIN MARGINS FOR ${p1Name.toUpperCase()}`, `WIN MARGINS FOR ${p2Name.toUpperCase()}`];
     const selectedMargins = S.statsBox3 === 0 ? margins : S.statsBox3 === 1 ? hostMargins : guestMargins;
     const histSvg = (() => {
       const w = 360, h = 80;
       const bins = 8;
-      const values = selectedMargins.length ? selectedMargins : [0];
+      const values = selectedMargins.length ? selectedMargins : [];
+      if (!values.length) return '';
       const maxVal = Math.max(...values, 1);
       const counts = new Array(bins).fill(0);
-      values.forEach(v => counts[Math.min(Math.floor(v / maxVal * bins), bins - 1)]++);
+      values.forEach(v => {
+        const index = Math.min(Math.floor((v / maxVal) * bins), bins - 1);
+        counts[index]++;
+      });
       const maxCount = Math.max(...counts, 1);
       return counts.map((c, i) => {
         const barH = (c / maxCount) * h;
-        return `<rect x="${(i / bins) * w}" y="${h - barH}" width="${(w / bins) - 4}" height="${barH}" fill="#1D9E75" opacity="0.65" />`;
+        const x = (i / bins) * w + 2;
+        const barW = (w / bins) - 4;
+        return `<rect x="${x}" y="${h - barH}" width="${barW}" height="${barH}" fill="#1D9E75" opacity="0.65" />`;
       }).join('');
     })();
 
     content = `
       <div class="stats-grid">
+        ${statsYears.length >= 3 ? `<div class="stats-year-filter" aria-label="Filter statistics by year">
+          <button type="button" aria-label="Previous year" onclick="moveStatsYear(-1)" ${statsYears.length ? '' : 'disabled'}>&lsaquo;</button>
+          <input type="number" aria-label="Statistics year; blank shows all years; double-click to cycle forward" title="Double-click to cycle years forward" placeholder="All" value="${S.statsYear === 'all' ? '' : S.statsYear}" ${statsYears.length ? `min="${statsYears[0]}" max="${statsYears[statsYears.length - 1]}"` : 'disabled'} step="1" inputmode="numeric" onchange="setStatsYear(this.value)" ondblclick="startStatsYearAnimation(event)"/>
+          <button type="button" aria-label="Next year" onclick="moveStatsYear(1)" ${statsYears.length ? '' : 'disabled'}>&rsaquo;</button>
+        </div>` : ''}
+        ${S.statsYearError ? `<div class="stats-year-error" role="status">${escapeHTML(S.statsYearError)}</div>` : ''}
         <div class="stats-box" onclick="S.statsBox1=(S.statsBox1+1)%3;save();render();">
           <div class="stats-box-title">${box1Titles[S.statsBox1]}</div>
-          <div class="stats-box-data" style="gap:10px;max-width:180px;margin:0 auto;">
+          <div class="stats-box-data stats-card-content" style="gap:10px;max-width:180px;margin:0 auto;">
             <div class="stats-box-row" style="justify-content:space-between;">
               <span class="stats-box-num">${box1Data[S.statsBox1][0]}</span>
               <span class="stats-box-label">${p1Name}</span>
@@ -1190,18 +2943,35 @@ function render(){
             </div>
           </div>
         </div>
-        <div class="stats-box" onclick="S.statsBox2=(S.statsBox2+1)%2;save();render();">
+        <div class="stats-box" onclick="S.statsBox2=(S.statsBox2+1)%3;save();render();">
           <div class="stats-box-title">${leadTitle}</div>
-          <div class="chart-container" style="margin:0;padding:10px;border:none;">
-            <svg viewBox="0 0 360 90" preserveAspectRatio="none" width="100%" height="90">
-              <path d="M${leadPath}" fill="none" stroke="#1D9E75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </div>
+          ${S.statsBox2 === 2 ? `
+            <div class="stats-recent stats-scores-history" id="stats-scores-history" onclick="event.stopPropagation();">
+              <div class="stats-recent-row stats-recent-head">
+                <span>Date</span><span>${p1Name}</span><span>${p2Name}</span>
+              </div>
+              ${scoreHistory.map(game => {
+                const norm = normalizeGameDate(game.date || game.time || '');
+                const scores = gameScores(game);
+                return `<div class="stats-recent-row"><span>${escapeHTML(norm.date)}</span><span>${scores[0]}</span><span>${scores[1]}</span></div>`;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="stats-card-content">
+              <div class="chart-container" style="margin:0;padding:10px;border:none;">
+                <svg viewBox="0 0 360 90" preserveAspectRatio="none" width="100%" height="90">
+                  <path d="${leadPath}" fill="none" stroke="#1D9E75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+          `}
         </div>
         <div class="stats-box" onclick="S.statsBox3=(S.statsBox3+1)%3;save();render();">
           <div class="stats-box-title">${box3Titles[S.statsBox3]}</div>
-          <div class="chart-container" style="margin:0;padding:10px;border:none;">
-            <svg viewBox="0 0 360 80" width="100%" height="80">${histSvg}</svg>
+          <div class="stats-card-content">
+            <div class="chart-container" style="margin:0;padding:10px;border:none;">
+              <svg viewBox="0 0 360 80" width="100%" height="80">${histSvg}</svg>
+            </div>
           </div>
         </div>
       </div>
@@ -1209,72 +2979,89 @@ function render(){
   } else {
     const currentKey = getContestKey(S.names);
     const contestOptions = Object.keys(S.contests).map(k => {
-      const isSelected = !S.showNewContestInputs && currentKey === k;
-      const displayKey = k.split('|').map(escapeHTML).join(' vs ');
-      return `<option value="${escapeHTML(k)}" ${isSelected ? 'selected' : ''}>${displayKey}</option>`;
+      const isSelected = currentKey === k;
+      const label = (S.contests[k].names || []).map(escapeHTML).join(' vs ');
+      return `<button type="button" class="contest-item ${isSelected?'selected':''}" aria-pressed="${isSelected}" value="${escapeHTML(k)}" onclick="handleContestChange(this.value)">${label}</button>`;
     }).join('');
-    
-    const namesFilled = S.newNames[0].trim() && S.newNames[1].trim();
-
-    content = `
-      <div class="opt-section">
-        <div class="opt-label">CONTEST</div>
-        <select class="contest-select" onchange="handleContestChange(this.value)">
-          <option value="__NEW__" ${S.showNewContestInputs ? 'selected' : ''}>New ...</option>
-          ${contestOptions}
-        </select>
-        
-        ${S.showNewContestInputs ? `
-          <div style="margin-top:12px;border-top:0.5px solid var(--color-border-tertiary);padding-top:12px;">
-            <div class="opt-label" style="font-size:10px;margin-bottom:8px;">PLAYERS</div>
-            <div class="opt-row"><input id="new-name-0" type="text" value="${escapeHTML(S.newNames[0])}" placeholder="Name" autocomplete="off" autocorrect="off" oninput="updateNewName(0, this.value)"/></div>
-            <div class="opt-row"><input id="new-name-1" type="text" value="${escapeHTML(S.newNames[1])}" placeholder="Name" autocomplete="off" autocorrect="off" oninput="updateNewName(1, this.value)"/></div>
-            <div class="action-group" style="margin-top:10px;">
-              <button class="action-btn ${namesFilled?'highlight':''}" ${!namesFilled?'disabled':''} onclick="if(S.newNames[0].trim()&&S.newNames[1].trim()){S.showNewContestInputs=false;switchContest([S.newNames[0].trim(),S.newNames[1].trim()]);}else{setStatus('Enter both names');}">Add</button>
-              <button class="action-btn ${!namesFilled?'highlight':''}" onclick="cancelNewContest()">Cancel</button>
-            </div>
+    const dataMode = S.optionsDataMode || 'empty';
+    const optionsTab = S.optionsTab || 'players';
+    const defaultContest = currentKey===getContestKey(['Host','Guest']);
+    const contestTitle = S.names[0] && S.names[1]
+      ? `${escapeHTML(S.names[0])} vs ${escapeHTML(S.names[1])}`
+      : 'Select a contest';
+    const sheetStatus = `<div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
+      <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}</div>
+      <button class="status-icon" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</button>
+    </div>`;
+    let panel = '';
+    let panelAction = '';
+    if(optionsTab==='players'){
+      panel = `
+        <div class="contest-list-layout">
+          <div class="contest-list" aria-label="Contests">${contestOptions}</div>
+          <div class="contest-buttons">
+            <button type="button" class="action-btn" aria-label="Add contest" onclick="beginPlayerEntry()">+</button>
+            <button type="button" class="action-btn danger" aria-label="Remove contest" onclick="clearScores()" ${defaultContest || !currentKey?'disabled':''}>-</button>
+          </div>
+        </div>
+        ${dataMode==='new-contest' ? `
+          <div class="player-entry">
+            <div class="contest-form-row"><label for="new-player-1">Player 1</label><input id="new-player-1" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[0]) || '')}" oninput="S.newNames[0]=this.value"/></div>
+            <div class="contest-form-row"><label for="new-player-2">Player 2</label><input id="new-player-2" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[1]) || '')}" oninput="S.newNames[1]=this.value"/></div>
+            <div class="data-actions"><button class="action-btn primary" onclick="createContestFromData()">Add</button><button class="action-btn" onclick="cancelNewContest()">Cancel</button></div>
           </div>
         ` : ''}
+        ${dataMode==='cloud-download' ? `
+          <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+          <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>
+          <div class="data-actions"><button class="action-btn primary" onclick="downloadCloudContest()">Download</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button></div>
+        ` : ''}
+        ${dataMode==='erase-confirm' && S.clearConfirm ? `
+          <div class="erase-confirm-copy">Erase local data for ${S.clearConfirm.names.map(escapeHTML).join(' vs ')}? The server copy remains.</div>
+          <div class="data-actions"><button class="action-btn" onclick="cancelClearConfirmation()">Cancel</button><button class="action-btn danger" onclick="performClearScores()">Erase</button></div>
+        ` : ''}`;
+    }else if(optionsTab==='cloud'){
+      panel = `
+        <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+        <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>`;
+      const hasCloudDiagnostic=S.cloudSyncDiagnostic && S.cloudSyncDiagnosticContest===currentKey;
+      panelAction = `<div class="data-actions"><button class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}">${S.backupEnabled?'Disable':'Enable'}</button>${hasCloudDiagnostic?'<button class="action-btn" onclick="copyCloudDiagnostics()">Copy diagnostics</button>':''}</div>`;
+    }else if(optionsTab==='options'){
+      panel = `<div class="property-options">
+        <label><input id="dark-enabled" type="checkbox" ${S.theme==='dark'?'checked':''} onchange="toggleDarkMode(this.checked)"/> Dark</label>
+        <label><input id="alternate-enabled" type="checkbox" ${S.alternate?'checked':''} onchange="toggleAlternate(this.checked)"/> First player indicator</label>
+        <label for="target-score">Max <input id="target-score" class="cloud-input" type="number" value="${S.target}" min="25" max="500" step="25" onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/></label>
+      </div>`;
+    }else if(optionsTab==='data'){
+      panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
+        `;
+      panelAction = `<button class="action-btn primary" onclick="doImport()">Import</button>`;
+    }
+    content = `
+      <div class="options-heading">${contestTitle}</div>
+      <div class="options-tabs" role="tablist" aria-label="Options">
+        ${['players','cloud','options','data'].map(tab =>
+          `<button class="options-tab ${optionsTab===tab?'active':''}" role="tab" aria-selected="${optionsTab===tab}" onclick="setOptionsTab('${tab}')">${tab[0].toUpperCase()+tab.slice(1)}</button>`
+        ).join('')}
       </div>
-
-      <div class="opt-section">
-        <div class="opt-label opt-heading"><span>DETAILS</span><span class="opt-version">${APP_VERSION}</span></div>
-        <div class="opt-row">
-          <label>Top Score</label>
-          <input type="number" value="${S.target}" min="25" max="500" step="25" onchange="S.target=Math.max(25,parseInt(this.value)||50);save();" inputmode="numeric"/>
-        </div>
-          <div class="opt-row" style="display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center;">
-          <label>Appearance</label>
-          <div class="radio-group" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-            <label><input type="radio" name="theme" value="light" ${S.theme==='light'?'checked':''} onchange="S.theme=this.value;applyTheme();save();"><span>Light</span></label>
-            <label><input type="radio" name="theme" value="dark" ${S.theme==='dark'?'checked':''} onchange="S.theme=this.value;applyTheme();save();"><span>Dark</span></label>
-            <label><input type="radio" name="theme" value="system" ${S.theme==='system'?'checked':''} onchange="S.theme=this.value;applyTheme();save();"><span>System</span></label>
-          </div>
-        </div>
-        <div class="opt-row" style="margin-top:10px;display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center;">
-          <label>Data</label>
-          <div class="action-group" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-            <button class="action-btn" onclick="copyExport()">Export</button>
-            <button class="action-btn" onclick="document.getElementById('import-area').style.display='block'">Import</button>
-            <button class="action-btn" onclick="clearScores()">Clear</button>
-          </div>
-        </div>
-        <div id="copy-status" class="copy-status"></div>
-        <div id="import-area" style="display:none;margin-top:8px;">
-          <textarea id="import-textarea" class="export-area" placeholder="Paste data here..."></textarea>
-          <button class="action-btn" style="margin-top:8px;" onclick="doImport()">Done</button>
-        </div>
-        <textarea id="export-textarea" class="export-area" style="display:none;" readonly onclick="this.select()"></textarea>
-      </div>
+      <section class="property-sheet">${panel}<div class="property-footer">${panelAction}</div></section>
+      ${sheetStatus}
     `;
   }
 
   const showStatusBarBottom = S.tab !== 0 && S.tab !== 1;
-  const statusHtml = !showStatusBarBottom ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><button class="action-btn status-icon" style="width:auto;min-width:auto;padding:8px 12px;">${statusIcon}</button></div>`;
+  const clearConfirm = S.tab === 2 && S.clearConfirm;
+  const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="status-icon">${statusIcon}</div></div>`;
   appEl.innerHTML = `<div class="tab-content">${content}${statusHtml}</div><div class="tabbar">${tabbar}</div>`;
+  const scoresHistory = appEl.querySelector('.stats-scores-history');
+  if(scoresHistory) {
+    scoresHistory.scrollTop = existingScoresHistoryScrollTop === null
+      ? scoresHistory.scrollHeight
+      : existingScoresHistoryScrollTop;
+  }
   
   if (S.tab === 0 && showHistory) {
-    patchMiniHistory(recentScores);
+    patchMiniHistory(historyEntries);
   }
   if(activeId) {
     const el = document.getElementById(activeId);
@@ -1290,32 +3077,43 @@ function render(){
 }
 
 load();
+startupLoading=false;
 document.addEventListener('keydown', event => {
-  if(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   const target = event.target;
   const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
   if(isInput) return;
+  if(S.tab === 1 && S.statsBox2 === 2 && (event.key === 'j' || event.key === 'k') &&
+      !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+    const scoresHistory = document.getElementById('stats-scores-history');
+    if(scoresHistory) {
+      event.preventDefault();
+      scoresHistory.scrollBy({top:event.key === 'j' ? 80 : -80, behavior:'smooth'});
+      return;
+    }
+  }
+  if(event.key === '?' && S.tab === 0 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault();
+    showHelp();
+    return;
+  }
+  if(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   
   if(event.key === 'g' || event.key === 'G') { event.preventDefault(); setTab(0); }
   else if(event.key === 's' || event.key === 'S') { event.preventDefault(); setTab(1); }
   else if(event.key === 'o' || event.key === 'O') { event.preventDefault(); setTab(2); }
 });
 document.addEventListener('click', event => {
-  if (S.tab === 0 && waitingForHighDouble() && !event.target.closest('.scard') && !event.target.closest('.tabbar') && !event.target.closest('.status-bar')) {
-    notifyHighDoublePrompt();
-    return;
-  }
-  if(!S.status && !S.gameEndMessage) return;
   if(Date.now() - LAST_STATUS_SET < 150) return;
+  if(!S.status) return;
   if(event.target.closest('.status-bar')) return;
   clearStatus();
 });
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     // updateViaCache:'none' stops Safari from serving a stale sw.js from HTTP cache during update checks.
     navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(reg => {
-      reg.update();
+      return reg.update();
     }).catch(() => {});
   });
   // Reload once when a new service worker takes control, so users get the fresh app shell.
@@ -1328,6 +3126,7 @@ if ('serviceWorker' in navigator) {
 }
 
 render();
+scheduleStartupCloudWork();
 </script>
 </body>
 </html>

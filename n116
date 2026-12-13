@@ -1,0 +1,24 @@
+n116
+
+players, erase, if no cloud, should have simpler data gone message.
+at least for status messages. 
+
+Cloud Enable shoud be disabled until ID entered.
+Data Import same - disable until scores present.
+
+move back to main branch, like to be on github io
+
+still like to either branch or incorporate alternate:
+cloud (r2, oracle)
+scores (pool, more players, UI)
+options (json config)
+
+some way to move back to main branch and facilitate downstream tweaking
+
+scores: center text vertically, but fixed on player tiles. E.g. pretend 0
+is there even if not displayed.
+
+add some ... (in progress) while downloading data or otherwise not responsive
+
+
+
