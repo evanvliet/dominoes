@@ -1,0 +1,21 @@
+n118
+
+add support for Qwirkle option, below 'first guidance' option:
+    + replace domino icon with qwirkle one
+    + set max score to be 0
+    + every domino is a game end
+    + suppress hand messages
+    + clear scores on tiles on game end
++ each key press adds a digit to score
+  no scores appear
++ double tap tile indicates large score - second digit coming
+  expect double tap to show digit in recent scores, then add
+  subsequent digit and assign score to current player, get nothing
++ else also alternates player
+  do not see active player light swap or score added on digit press
+    + click 0 to swap or trade
++ use circle highlight to indicate player (stays on player
+  after double tap)
+
+also:
+  reduce font for VS in AA VS BB

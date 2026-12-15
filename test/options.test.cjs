@@ -70,6 +70,34 @@ test('removing a contest selects the next contest and preserves the protected de
   assert.equal(state.names.join(' vs '), 'Three vs Four');
   assert.equal(state.contests['One vs Two'], undefined);
   assert.ok(state.contests['Host vs Guest']);
+  assert.equal(state.status, 'Local contest erased.');
+});
+
+test('n116 disables Cloud Enable and Data Import until input exists', () => {
+  const { context } = createApp();
+  assert.equal(context.validCloudSheetName(''), false);
+  assert.equal(context.validCloudSheetName('private-sheet'), true);
+  assert.equal(context.dataHasScores('Date,Host,Guest'), false);
+  assert.equal(context.dataHasScores('Date,Host,Guest\n2026-01-02T18:00,51,49'), true);
+});
+
+test('n117 enables Qwirkle mode and supports digit and trade entry', () => {
+  const { context, state } = createApp();
+  context.toggleQwirkle(true);
+  assert.equal(state.qwirkle, true);
+  assert.equal(state.target, 0);
+  assert.match(context.domTile(), /qwirkle\.svg/);
+
+  context.pressKey('8');
+  assert.equal(state.display, '8');
+  context.doubleTapPlayer(0);
+  assert.equal(state.qwirkleActivePlayer, 0);
+  assert.equal(state.qwirkleAwaitSecondDigit, true);
+  context.pressKey('5');
+  assert.equal(state.display, '85');
+  context.pressKey('0');
+  assert.equal(state.display, '');
+  assert.equal(state.qwirkleAwaitSecondDigit, false);
 });
 
 test('cloud settings create or link a matching sheet and reject mismatched sheets', async () => {

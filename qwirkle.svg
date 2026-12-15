@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Qwirkle tile icon">
+  <rect x="48" y="48" width="304" height="304" rx="64" fill="#fff" stroke="#111" stroke-width="24"/>
+  <g fill="#1D9E75">
+    <circle cx="200" cy="200" r="34"/>
+  </g>
+</svg>

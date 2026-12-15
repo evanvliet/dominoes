@@ -94,7 +94,8 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .scard:active{transform:scale(0.97);}
 .scard.pending-setup{border:2.5px solid var(--color-border-secondary);}
 .scard .pname{font-size:22px;line-height:26px;height:26px;color:var(--color-text-secondary);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.scard .score-total{height:15px;line-height:15px;}
+.scard .score-total{height:15px;line-height:15px;display:flex;align-items:center;justify-content:center;}
+.scard .score-total.zero{visibility:hidden;}
 .scard .first-player-indicator{display:none;}
 .score-pair{display:flex;align-items:baseline;justify-content:center;}
 .score-hand{font-size:16px;font-weight:500;color:#1D9E75;line-height:1;}
@@ -495,6 +496,11 @@ const S={
   highestDoublePlayer:-1,
   theme:'system',
   alternate:true,
+  qwirkle:false,
+  qwirkleActivePlayer:-1,
+  qwirkleAwaitSecondDigit:false,
+  qwirkleLastTapPlayer:-1,
+  qwirkleLastTapTime:0,
   optionsTab:'players',
   showNewContestInputs:false,
   hideNewContestHelp:false,
@@ -663,6 +669,25 @@ function validCloudSheetName(name){
     && /^[\x20-\x7E]+$/.test(name)
     && name.length <= 100
     && !/[\\\/?*\[\]:]/.test(name);
+}
+
+function dataHasScores(text){
+  return String(text || '').trim().split(/\r?\n/).map(line=>line.trim()).filter(Boolean).length > 1;
+}
+
+function updateCloudEnableButton(sheetName){
+  const button=document.getElementById('cloud-enable-button');
+  if(button && !S.backupEnabled) button.disabled=!validCloudSheetName(sheetName);
+}
+
+function updateDownloadButton(sheetName){
+  const button=document.getElementById('cloud-download-button');
+  if(button) button.disabled=!validCloudSheetName(sheetName);
+}
+
+function updateImportButton(text){
+  const button=document.getElementById('data-import-button');
+  if(button) button.disabled=!dataHasScores(text);
 }
 
 async function saveCloudSettings(enable=S.backupEnabled){
@@ -1321,6 +1346,9 @@ function load(){
       S.records=[];
       S.pastGames=[];
       S.target=50;
+      S.qwirkle=false;
+      S.qwirkleActivePlayer=-1;
+      S.qwirkleAwaitSecondDigit=false;
       S.gameOver=false;
       S.phase='start';
       S.firstPlayer=-1;
@@ -1405,6 +1433,9 @@ function load(){
     });
     if(!S.theme) S.theme = 'system';
     if(typeof S.alternate === 'undefined') S.alternate = true;
+    if(typeof S.qwirkle === 'undefined') S.qwirkle = false;
+    if(typeof S.qwirkleActivePlayer === 'undefined') S.qwirkleActivePlayer = -1;
+    if(typeof S.qwirkleAwaitSecondDigit === 'undefined') S.qwirkleAwaitSecondDigit = false;
     if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
@@ -1496,7 +1527,10 @@ function updateContest() {
     highestDoublePlayer: S.highestDoublePlayer,
     lastGameEndStatus: S.lastGameEndStatus,
     theme: S.theme,
-    alternate: S.alternate
+    alternate: S.alternate,
+    qwirkle: S.qwirkle,
+    qwirkleActivePlayer: S.qwirkleActivePlayer,
+    qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit
   };
 }
 
@@ -1522,7 +1556,10 @@ function createEmptyContest(names) {
     highestDoublePlayer:-1,
     lastGameEndStatus:'',
     theme:S.theme || 'system',
-    alternate:true
+    alternate:true,
+    qwirkle:false,
+    qwirkleActivePlayer:-1,
+    qwirkleAwaitSecondDigit:false
   };
 }
 
@@ -1541,6 +1578,7 @@ function ds(d=new Date()){
 }
 
 function domTile(){
+  if(S.qwirkle) return `<img src="qwirkle.svg" class="domino-icon" alt="Qwirkle tile icon"/>`;
   return `<img src="domino.svg" class="domino-icon" alt="Domino icon"/>`;
 }
 
@@ -1609,6 +1647,7 @@ async function performClearScores(){
     render();
     return;
   }
+  const backupEnabled=Boolean(getBackupConfig(contest).enabled);
   localStorage.setItem(CLEAR_EPOCH_PREFIX + contest, String(getClearEpoch(contest) + 1));
   writePendingGames(readPendingGames().filter(game => game.contest !== contest));
   localStorage.removeItem(CLOUD_SYNC_PREFIX + contest);
@@ -1629,7 +1668,9 @@ async function performClearScores(){
   switchContest(nextNames,true);
   save();
   render();
-  setStatus('Local contest erased. The server copy remains; use Cloud to restore it.',0,'status');
+  setStatus(backupEnabled
+    ? 'Local contest erased. The server copy remains; use Cloud to restore it.'
+    : 'Local contest erased.',0,'status');
 }
 
 function clearScoreHistoryIfNoScores(){
@@ -1768,7 +1809,7 @@ function showHelp(){
     S.helpMessage = {
       players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
       cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
-      options:'Set dark mode, first-player guidance, and the score needed to win.',
+      options:'Set dark mode, first-player guidance, Qwirkle mode, and the score needed to win.',
       data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
     }[S.optionsTab] || '';
   } else {
@@ -1786,10 +1827,27 @@ function resetForNewGame(){
   S.firstPlayer=-1;S.handFirstPlayer=-1;S.handNum=0;
   S.lastAdded=['',''];S.showFirstPlayer=false;S.editingIdx=-1;
   S.status='';S.statusUntil=0;S.gameEndMessage='';S.lastGameEndStatus='';S.highestDoublePlayer=-1;S.tab=0;
+  S.qwirkleAwaitSecondDigit=false;
+  S.qwirkleActivePlayer=-1;
   save();render();
 }
 
 function pressKey(v){
+  if(S.qwirkle){
+    if(v==='0'){
+      S.qwirkleActivePlayer=S.qwirkleActivePlayer===0?1:(S.qwirkleActivePlayer===1?0:0);
+      S.qwirkleAwaitSecondDigit=false;
+      S.display='';
+      save();render();
+      return;
+    }
+    if(S.phase==='start') S.phase='play';
+    if(S.qwirkleActivePlayer<0) S.qwirkleActivePlayer=0;
+    if(S.display.length>=2)return;
+    S.display+=v;
+    save();render();
+    return;
+  }
   if(S.phase==='start'){
     notifyStarterPrompt();
     return;
@@ -1831,7 +1889,71 @@ function delKey(){
   if(el){el.textContent=S.display||'0';el.className='display-bar'+(S.display?'':' dim');}
 }
 
-function tapPlayer(i){
+function doubleTapPlayer(i){
+  if(!S.qwirkle)return;
+  S.qwirkleActivePlayer=i;
+  S.qwirkleAwaitSecondDigit=true;
+  S.qwirkleLastTapPlayer=-1;
+  S.qwirkleLastTapTime=0;
+  save();render();
+}
+
+function tapPlayer(i,event){
+  if(S.qwirkle){
+    if(event && event.detail>1)return;
+    const now=Date.now();
+    if(S.phase==='end'||S.gameOver){
+      S.phase='start';
+      S.gameOver=false;
+      S.scores=[0,0];
+      S.handScores=[0,0];
+      S.records=[];
+      S.display='';
+      S.qwirkleActivePlayer=i;
+      S.qwirkleAwaitSecondDigit=false;
+      S.lastAdded=['',''];
+      save();render();
+      return;
+    }
+    if(S.phase==='start') S.phase='play';
+    if(S.qwirkleLastTapPlayer===i && now-S.qwirkleLastTapTime<350){
+      S.qwirkleActivePlayer=i;
+      S.qwirkleAwaitSecondDigit=true;
+      S.qwirkleLastTapTime=0;
+      S.qwirkleLastTapPlayer=-1;
+      save();render();
+      return;
+    }
+    S.qwirkleLastTapPlayer=i;
+    S.qwirkleLastTapTime=now;
+    const pts=parseInt(S.display)||0;
+    if(S.qwirkleAwaitSecondDigit){
+      if(pts>0){
+        S.scores[i]+=pts;
+        S.handScores[i]+=pts;
+        S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
+        const rowId=S.nextScoreRowId++;
+        S.records.push({id:rowId,who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]});
+        addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:ts()});
+      }
+      S.display='';
+      S.qwirkleAwaitSecondDigit=false;
+      S.qwirkleActivePlayer=i;
+    }else{
+      if(pts>0){
+        S.scores[i]+=pts;
+        S.handScores[i]+=pts;
+        S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
+        const rowId=S.nextScoreRowId++;
+        S.records.push({id:rowId,who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]});
+        addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:ts()});
+      }
+      S.display='';
+      S.qwirkleActivePlayer=i===0?1:0;
+    }
+    save();render();
+    return;
+  }
   const startingNewGame = S.phase==='end';
   clearPlayerHighlights();
   if (S.phase==='end') {
@@ -1907,6 +2029,41 @@ function tapPlayer(i){
 }
 
 function callDomino(event){
+  if(S.qwirkle){
+    clearStarterSelection();
+    S.display='';
+    S.pendingWin=false;
+    const now=new Date();
+    const winner=S.scores[0]===S.scores[1]?-1:(S.scores[0]>S.scores[1]?0:1);
+    if(winner>=0){
+      S.pastGames.unshift({
+        time:ds(now),date:formatIsoDate(now),names:[S.names[0],S.names[1]],
+        scores:[S.scores[0],S.scores[1]],winnerIdx:winner,
+        scorekeeper:S.scorekeeperName.trim()||S.names[0]
+      });
+      queueFinishedGame(now);
+    }else{
+      S.pastGames.unshift({
+        time:ds(now),date:formatIsoDate(now),names:[S.names[0],S.names[1]],
+        scores:[S.scores[0],S.scores[1]],winnerIdx:-1,
+        scorekeeper:S.scorekeeperName.trim()||S.names[0]
+      });
+      queueFinishedGame(now);
+    }
+    S.records=[];
+    S.scoreHistory=[];
+    S.handScores=[0,0];
+    S.scores=[0,0];
+    S.gameOver=true;
+    S.phase='end';
+    END_SCORE_HOLD=[S.scores[0],S.scores[1]];
+    S.lastAdded=['',''];
+    S.qwirkleAwaitSecondDigit=false;
+    S.status='';
+    S.statusUntil=0;
+    save();render();
+    return;
+  }
   if(S.phase==='start'){
     notifyStarterPrompt();
     return;
@@ -2477,6 +2634,9 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.lastGameEndStatus = c.lastGameEndStatus || '';
     S.theme = c.theme || 'system';
     S.alternate = typeof c.alternate === 'boolean' ? c.alternate : true;
+    S.qwirkle = typeof c.qwirkle === 'boolean' ? c.qwirkle : false;
+    S.qwirkleActivePlayer = typeof c.qwirkleActivePlayer === 'number' ? c.qwirkleActivePlayer : -1;
+    S.qwirkleAwaitSecondDigit = typeof c.qwirkleAwaitSecondDigit === 'boolean' ? c.qwirkleAwaitSecondDigit : false;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
@@ -2496,6 +2656,9 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.highestDoublePlayer = -1;
     S.lastGameEndStatus = '';
     S.alternate = true;
+    S.qwirkle = false;
+    S.qwirkleActivePlayer = -1;
+    S.qwirkleAwaitSecondDigit = false;
   }
   S.names = [...newNames];
   S.statsYear = 'all';
@@ -2548,6 +2711,23 @@ function toggleAlternate(enabled){
     S.showFirstPlayer=false;
     S.status='';
     S.statusUntil=0;
+  }
+  save();
+  render();
+}
+
+function toggleQwirkle(enabled){
+  S.qwirkle=Boolean(enabled);
+  if(S.qwirkle){
+    S.target=0;
+    S.pendingWin=false;
+    S.qwirkleActivePlayer=S.phase==='play'? (S.firstPlayer>=0?S.firstPlayer:0) : -1;
+    S.qwirkleAwaitSecondDigit=false;
+    S.display='';
+  }else{
+    S.target=50;
+    S.qwirkleActivePlayer=-1;
+    S.qwirkleAwaitSecondDigit=false;
   }
   save();
   render();
@@ -2700,7 +2880,9 @@ function render(){
   const isTab0Mounted = S.tab === 0 && appEl.dataset.tab === '0' && appEl.querySelector('.scoreboard');
   if (isTab0Mounted) {
     const isStart = S.phase === 'start';
-    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
+    const highlightPlayers = S.qwirkle
+      ? S.phase==='play' && S.qwirkleActivePlayer>=0
+      : (S.alternate && (S.phase === 'start' || waitingForHighDouble()));
 
     // 1. Display bar
     const displayEl = document.getElementById('display-bar');
@@ -2727,13 +2909,14 @@ function render(){
     [0, 1].forEach(i => {
       const sc = scards[i];
       if (sc) {
-        sc.className = `scard ${highlightPlayers ? 'select-starter' : ''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : ''} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
+        sc.className = `scard ${highlightPlayers && ((S.qwirkle && S.qwirkleActivePlayer===i) || (!S.qwirkle && S.alternate && (S.phase==='start'||waitingForHighDouble()))) ? 'select-starter' : ''} ${S.qwirkle && S.qwirkleActivePlayer===i ? 'first-player' : (S.alternate && S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : '')} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
         const pname = sc.querySelector('.pname');
         const scoreTot = sc.querySelector('.score-total');
         if (pname && pname.textContent !== S.names[i]) pname.textContent = S.names[i];
         const scoreValue = END_SCORE_HOLD ? END_SCORE_HOLD[i] : (isStart ? 0 : S.scores[i]);
         const val = scoreValue > 0 ? String(scoreValue) : '';
         if (scoreTot && scoreTot.textContent !== val) scoreTot.textContent = val;
+        if (scoreTot) scoreTot.className = `score-total${val ? '' : ' zero'}`;
       }
     });
 
@@ -2768,12 +2951,14 @@ function render(){
   let content = '';
   if(S.tab===0){
     const isStart=S.phase==='start';
-    const highlightPlayers = S.alternate && (S.phase === 'start' || waitingForHighDouble());
+    const highlightPlayers = S.qwirkle
+      ? S.phase==='play' && S.qwirkleActivePlayer>=0
+      : (S.alternate && (S.phase === 'start' || waitingForHighDouble()));
     const displayClass=S.display?'display-bar':'display-bar dim';
     const cards=[0,1].map(i=>`
-      <div class="scard ${highlightPlayers?'select-starter':''} ${S.alternate && S.showFirstPlayer && S.firstPlayer===i?'first-player':''} ${winnerFlashIdx===i?'winner-flash':''}" onclick="tapPlayer(${i})">
+      <div class="scard ${highlightPlayers && ((S.qwirkle && S.qwirkleActivePlayer===i)||(!S.qwirkle && S.alternate&&(S.phase==='start'||waitingForHighDouble())))?'select-starter':''} ${S.qwirkle&&S.qwirkleActivePlayer===i?'first-player':(S.alternate&&S.showFirstPlayer&&S.firstPlayer===i?'first-player':'')}" ondblclick="doubleTapPlayer(${i})" onclick="tapPlayer(${i},event)">
         <div class="pname">${escapeHTML(S.names[i])}</div>
-        <div class="score-total">${END_SCORE_HOLD ? (END_SCORE_HOLD[i] > 0 ? END_SCORE_HOLD[i] : '') : (!isStart && S.scores[i] > 0 ? S.scores[i] : '')}</div>
+        <div class="score-total ${(END_SCORE_HOLD ? END_SCORE_HOLD[i] : (!isStart ? S.scores[i] : 0)) > 0 ? '' : 'zero'}">${END_SCORE_HOLD ? (END_SCORE_HOLD[i] > 0 ? END_SCORE_HOLD[i] : '') : (!isStart && S.scores[i] > 0 ? S.scores[i] : '')}</div>
       </div>`).join('');
     const dominoLabel=domTile();
 
@@ -3012,9 +3197,9 @@ function render(){
           </div>
         ` : ''}
         ${dataMode==='cloud-download' ? `
-          <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+          <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value;updateDownloadButton(this.value)"/></div>
           <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>
-          <div class="data-actions"><button class="action-btn primary" onclick="downloadCloudContest()">Download</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button></div>
+          <div class="data-actions"><button id="cloud-download-button" class="action-btn primary" onclick="downloadCloudContest()" ${validCloudSheetName(S.cloudSheetName || '')?'':'disabled'}>Download</button><button class="action-btn" onclick="cancelCloudFlow()">Cancel</button></div>
         ` : ''}
         ${dataMode==='erase-confirm' && S.clearConfirm ? `
           <div class="erase-confirm-copy">Erase local data for ${S.clearConfirm.names.map(escapeHTML).join(' vs ')}? The server copy remains.</div>
@@ -3022,20 +3207,22 @@ function render(){
         ` : ''}`;
     }else if(optionsTab==='cloud'){
       panel = `
-        <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value"/></div>
+        <div><div class="cloud-form-row"><label for="cloud-sheet-name">Backup ID</label><input id="cloud-sheet-name" class="cloud-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHTML(S.cloudSheetName || '')}" oninput="S.cloudSheetName=this.value;updateCloudEnableButton(this.value)"/></div>
         <div class="cloud-form-row"><label for="cloud-scorekeeper">Scorekeeper</label><input id="cloud-scorekeeper" class="cloud-input" type="text" value="${escapeHTML(S.cloudScorekeeper || S.names[0] || '')}" oninput="S.cloudScorekeeper=this.value"/></div></div>`;
       const hasCloudDiagnostic=S.cloudSyncDiagnostic && S.cloudSyncDiagnosticContest===currentKey;
-      panelAction = `<div class="data-actions"><button class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}">${S.backupEnabled?'Disable':'Enable'}</button>${hasCloudDiagnostic?'<button class="action-btn" onclick="copyCloudDiagnostics()">Copy diagnostics</button>':''}</div>`;
+      panelAction = `<div class="data-actions"><button id="cloud-enable-button" class="action-btn ${S.backupEnabled?'danger':'primary'}" onclick="${S.backupEnabled?'setBackupEnabled(false)':'saveCloudSettings(true)'}" ${S.backupEnabled?'':validCloudSheetName(S.cloudSheetName || '')?'':'disabled'}>${S.backupEnabled?'Disable':'Enable'}</button>${hasCloudDiagnostic?'<button class="action-btn" onclick="copyCloudDiagnostics()">Copy diagnostics</button>':''}</div>`;
     }else if(optionsTab==='options'){
       panel = `<div class="property-options">
         <label><input id="dark-enabled" type="checkbox" ${S.theme==='dark'?'checked':''} onchange="toggleDarkMode(this.checked)"/> Dark</label>
         <label><input id="alternate-enabled" type="checkbox" ${S.alternate?'checked':''} onchange="toggleAlternate(this.checked)"/> First player indicator</label>
-        <label for="target-score">Max <input id="target-score" class="cloud-input" type="number" value="${S.target}" min="25" max="500" step="25" onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/></label>
+        <label><input id="qwirkle-enabled" type="checkbox" ${S.qwirkle?'checked':''} onchange="toggleQwirkle(this.checked)"/> Qwirkle</label>
+        <label for="target-score">Max <input id="target-score" class="cloud-input" type="number" value="${S.qwirkle?0:S.target}" min="${S.qwirkle?'0':'25'}" max="500" step="25" ${S.qwirkle?'disabled':''} onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/></label>
       </div>`;
     }else if(optionsTab==='data'){
-      panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
+      panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true;updateImportButton(this.value)">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
         `;
-      panelAction = `<button class="action-btn primary" onclick="doImport()">Import</button>`;
+      const importText=S.optionsDataDirty ? S.optionsDataText : getExportText();
+      panelAction = `<button id="data-import-button" class="action-btn primary" onclick="doImport()" ${dataHasScores(importText)?'':'disabled'}>Import</button>`;
     }
     content = `
       <div class="options-heading">${contestTitle}</div>
