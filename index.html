@@ -317,6 +317,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .options-tab.active{background:var(--color-background-primary);color:var(--color-text-primary);font-weight:600;}
 .property-sheet{height:400px;flex:0 0 400px;background:var(--color-background-primary);border-radius:var(--border-radius-lg);padding:14px;display:flex;flex-direction:column;gap:12px;}
 .options-heading{font-size:14px;font-weight:600;font-variant:small-caps;letter-spacing:0.04em;color:var(--color-text-primary);text-align:center;overflow-wrap:anywhere;margin-bottom:8px;flex-shrink:0;}
+.options-heading .vs-label{font-size:10px;font-weight:500;opacity:0.75;margin:0 3px;}
 .property-footer{display:flex;justify-content:flex-end;margin-top:auto;}
 .property-footer:empty{display:none;}
 .property-footer .action-btn{width:auto;min-width:100px;margin:0;}
@@ -340,7 +341,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.0.27g';
+const APP_VERSION = 'v2.0.29g';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -532,9 +533,9 @@ document.addEventListener('click', event => {
   stopStatsYearAnimation();
   if(S.tab===2 && S.clearConfirm){
   }else if(S.tab===0){
-    if(S.phase==='start' && !event.target.closest('.scard')){
+    if(S.phase==='start' && !event.target.closest('.scard') && !S.qwirkle){
       notifyStarterPrompt();
-    }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard')){
+    }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard') && !S.qwirkle){
       notifyHighDoublePrompt();
     }
   }
@@ -701,7 +702,7 @@ async function saveCloudSettings(enable=S.backupEnabled){
     return;
   }
   if((sheetName && !validCloudSheetName(sheetName)) || (enable && !sheetName)){
-    setStatus('Enter a valid backup ID (1–100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
+    setStatus('Enter a valid backup ID (1�100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
     return;
   }
   try{
@@ -773,7 +774,7 @@ async function createCloudSheet(){
     return;
   }
   if(!validCloudSheetName(sheetName)){
-    setStatus('Use an ASCII sheet name of 1–100 characters without /, \\, ?, *, [ ], or :.',5000,'error');
+    setStatus('Use an ASCII sheet name of 1�100 characters without /, \\, ?, *, [ ], or :.',5000,'error');
     return;
   }
   S.cloudSheetName=sheetName;
@@ -860,7 +861,7 @@ async function downloadCloudContest(){
   const scorekeeperField=document.getElementById('cloud-scorekeeper');
   const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
   if(!validCloudSheetName(sheetName)){
-    setStatus('Enter a valid sheet name (1–100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
+    setStatus('Enter a valid sheet name (1�100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
     return;
   }
   S.cloudSheetName=sheetName;
@@ -1680,7 +1681,7 @@ function clearScoreHistoryIfNoScores(){
 }
 
 function waitingForHighDouble(){
-  return (S.phase==='end' && S.gameOver);
+  return !S.qwirkle && (S.phase==='end' && S.gameOver);
 }
 
 function clearStarterSelection(){
@@ -1710,6 +1711,7 @@ function updatePendingScoreEntry(){
     }
     return;
   }
+  const activePlayerName = (S.qwirkle && S.qwirkleActivePlayer>=0) ? (S.names[S.qwirkleActivePlayer] || '') : '';
   if(!S.pendingScoreEntryId){
     S.pendingScoreEntryId=`pending:${S.nextScoreRowId++}`;
     S.scoreHistory.push({
@@ -1717,12 +1719,15 @@ function updatePendingScoreEntry(){
       kind:'score',
       pending:true,
       points,
-      playerName:'',
+      playerName:activePlayerName,
       time:''
     });
   }else{
     const entry=S.scoreHistory.find(item=>item.id===S.pendingScoreEntryId);
-    if(entry) entry.points=points;
+    if(entry){
+      entry.points=points;
+      if(activePlayerName) entry.playerName=activePlayerName;
+    }
   }
   S.shouldScrollHistory=true;
 }
@@ -1737,6 +1742,32 @@ function assignPendingScoreEntry(rowId, points, playerName){
     entry.playerName=playerName;
   }
   S.pendingScoreEntryId=null;
+}
+
+function commitQwirkleScore(playerIdx, pts){
+  if(pts<=0) return;
+  S.scores[playerIdx]+=pts;
+  S.handScores[playerIdx]+=pts;
+  S.lastAdded=['',''];
+  S.lastAdded[playerIdx]='+'+pts;
+  const rowId=S.nextScoreRowId++;
+  const timeStr=ts();
+  S.records.push({
+    id:rowId,
+    who:playerIdx,
+    pts,
+    time:timeStr,
+    type:'score',
+    hand:S.handNum,
+    totalAfter:[S.scores[0],S.scores[1]]
+  });
+  assignPendingScoreEntry(rowId,pts,S.names[playerIdx]);
+  if(!S.scoreHistory.some(entry=>entry.id===rowId)){
+    addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[playerIdx],time:timeStr});
+  }
+  S.display='';
+  S.qwirkleAwaitSecondDigit=false;
+  S.qwirkleActivePlayer=playerIdx===0?1:0;
 }
 
 function flashWinner(index){
@@ -1783,7 +1814,9 @@ function showHelp(){
   if (S.tab === 2 && S.clearConfirm) {
     S.helpMessage = `Erase local data for ${S.clearConfirm.names[0] || 'Player 1'} vs ${S.clearConfirm.names[1] || 'Player 2'}?\nThe server copy remains.`;
   } else if (S.tab === 0) {
-    if (S.phase === 'play') {
+    if (S.qwirkle) {
+      S.helpMessage = `Tap a player to set active, press a digit to score, or double-tap a player tile before entering a 2-digit score. Press 0 to swap/trade, and the Qwirkle tile to end the game.`;
+    } else if (S.phase === 'play') {
       S.helpMessage = `Enter number and click Player to add that to their score. Delete mistakes in recent scores by clicking red x. Replace by adding the correct score.`;
     } else if (S.phase === 'start') {
       S.helpMessage = `Click on player with highest double, then score by entering points and clicking on player tile.`;
@@ -1807,7 +1840,7 @@ function showHelp(){
     S.helpMessage = `Erase removes local scores for this contest. The server copy remains and can be restored with Download.`;
   } else if (S.tab === 2) {
     S.helpMessage = {
-      players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
+      players:'Select a contest, add players with +, or remove a local contest with ?. Host vs Guest cannot be removed.',
       cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
       options:'Set dark mode, first-player guidance, Qwirkle mode, and the score needed to win.',
       data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
@@ -1834,17 +1867,53 @@ function resetForNewGame(){
 
 function pressKey(v){
   if(S.qwirkle){
-    if(v==='0'){
-      S.qwirkleActivePlayer=S.qwirkleActivePlayer===0?1:(S.qwirkleActivePlayer===1?0:0);
-      S.qwirkleAwaitSecondDigit=false;
+    if(S.phase==='end' || S.gameOver){
+      S.phase='play';
+      S.gameOver=false;
+      S.scores=[0,0];
+      S.handScores=[0,0];
+      S.records=[];
       S.display='';
-      save();render();
-      return;
+      S.qwirkleAwaitSecondDigit=false;
+      S.lastAdded=['',''];
     }
     if(S.phase==='start') S.phase='play';
     if(S.qwirkleActivePlayer<0) S.qwirkleActivePlayer=0;
-    if(S.display.length>=2)return;
-    S.display+=v;
+    const activePlayer=S.qwirkleActivePlayer;
+
+    // 0 swaps/trades unless entering the second digit of a two-digit score
+    if(v==='0' && (!S.qwirkleAwaitSecondDigit || S.display.length===0)){
+      S.qwirkleActivePlayer=activePlayer===0?1:0;
+      S.qwirkleAwaitSecondDigit=false;
+      S.display='';
+      updatePendingScoreEntry();
+      save();render();
+      return;
+    }
+
+    if(S.qwirkleAwaitSecondDigit){
+      if(S.display.length===0){
+        S.display=v;
+        updatePendingScoreEntry();
+        save();render();
+        return;
+      }
+      const combined=parseInt(S.display+v,10);
+      if(combined>0){
+        commitQwirkleScore(activePlayer,combined);
+      }else{
+        S.display='';
+        S.qwirkleAwaitSecondDigit=false;
+        updatePendingScoreEntry();
+      }
+      save();render();
+      return;
+    }
+
+    const pts=parseInt(v,10);
+    if(pts>0){
+      commitQwirkleScore(activePlayer,pts);
+    }
     save();render();
     return;
   }
@@ -1870,6 +1939,13 @@ function pressKey(v){
 }
 
 function delKey(){
+  if(S.qwirkle){
+    S.display=S.display.slice(0,-1);
+    if(!S.display) S.qwirkleAwaitSecondDigit=false;
+    updatePendingScoreEntry();
+    save();render();
+    return;
+  }
   if(S.phase==='start'){
     notifyStarterPrompt();
     return;
@@ -1891,10 +1967,20 @@ function delKey(){
 
 function doubleTapPlayer(i){
   if(!S.qwirkle)return;
+  if(S.phase==='end'||S.gameOver){
+    S.phase='play';
+    S.gameOver=false;
+    S.scores=[0,0];
+    S.handScores=[0,0];
+    S.records=[];
+    S.lastAdded=['',''];
+  }
+  if(S.phase==='start') S.phase='play';
   S.qwirkleActivePlayer=i;
   S.qwirkleAwaitSecondDigit=true;
   S.qwirkleLastTapPlayer=-1;
   S.qwirkleLastTapTime=0;
+  if(S.display) updatePendingScoreEntry();
   save();render();
 }
 
@@ -1903,7 +1989,7 @@ function tapPlayer(i,event){
     if(event && event.detail>1)return;
     const now=Date.now();
     if(S.phase==='end'||S.gameOver){
-      S.phase='start';
+      S.phase='play';
       S.gameOver=false;
       S.scores=[0,0];
       S.handScores=[0,0];
@@ -1917,39 +2003,19 @@ function tapPlayer(i,event){
     }
     if(S.phase==='start') S.phase='play';
     if(S.qwirkleLastTapPlayer===i && now-S.qwirkleLastTapTime<350){
-      S.qwirkleActivePlayer=i;
-      S.qwirkleAwaitSecondDigit=true;
-      S.qwirkleLastTapTime=0;
-      S.qwirkleLastTapPlayer=-1;
-      save();render();
+      doubleTapPlayer(i);
       return;
     }
     S.qwirkleLastTapPlayer=i;
     S.qwirkleLastTapTime=now;
-    const pts=parseInt(S.display)||0;
-    if(S.qwirkleAwaitSecondDigit){
-      if(pts>0){
-        S.scores[i]+=pts;
-        S.handScores[i]+=pts;
-        S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
-        const rowId=S.nextScoreRowId++;
-        S.records.push({id:rowId,who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]});
-        addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:ts()});
-      }
+    const pts=parseInt(S.display,10)||0;
+    if(pts>0){
+      commitQwirkleScore(i,pts);
+    }else{
       S.display='';
       S.qwirkleAwaitSecondDigit=false;
       S.qwirkleActivePlayer=i;
-    }else{
-      if(pts>0){
-        S.scores[i]+=pts;
-        S.handScores[i]+=pts;
-        S.lastAdded=['',''];S.lastAdded[i]='+'+pts;
-        const rowId=S.nextScoreRowId++;
-        S.records.push({id:rowId,who:i,pts,time:ts(),type:'score',hand:S.handNum,totalAfter:[S.scores[0],S.scores[1]]});
-        addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:ts()});
-      }
-      S.display='';
-      S.qwirkleActivePlayer=i===0?1:0;
+      updatePendingScoreEntry();
     }
     save();render();
     return;
@@ -2031,37 +2097,38 @@ function tapPlayer(i,event){
 function callDomino(event){
   if(S.qwirkle){
     clearStarterSelection();
+    if(S.pendingScoreEntryId){
+      S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==S.pendingScoreEntryId);
+      S.pendingScoreEntryId=null;
+    }
     S.display='';
     S.pendingWin=false;
     const now=new Date();
-    const winner=S.scores[0]===S.scores[1]?-1:(S.scores[0]>S.scores[1]?0:1);
-    if(winner>=0){
-      S.pastGames.unshift({
-        time:ds(now),date:formatIsoDate(now),names:[S.names[0],S.names[1]],
-        scores:[S.scores[0],S.scores[1]],winnerIdx:winner,
-        scorekeeper:S.scorekeeperName.trim()||S.names[0]
-      });
-      queueFinishedGame(now);
-    }else{
-      S.pastGames.unshift({
-        time:ds(now),date:formatIsoDate(now),names:[S.names[0],S.names[1]],
-        scores:[S.scores[0],S.scores[1]],winnerIdx:-1,
-        scorekeeper:S.scorekeeperName.trim()||S.names[0]
-      });
-      queueFinishedGame(now);
-    }
+    const finalScores=[S.scores[0],S.scores[1]];
+    const winner=finalScores[0]===finalScores[1]?-1:(finalScores[0]>finalScores[1]?0:1);
+    const finishedGameKey=formatIsoDate(now);
+    S.pastGames.unshift({
+      time:ds(now),date:finishedGameKey,names:[S.names[0],S.names[1]],
+      scores:finalScores,winnerIdx:winner,
+      scorekeeper:S.scorekeeperName.trim()||S.names[0]
+    });
+    queueFinishedGame(now);
     S.records=[];
     S.scoreHistory=[];
+    ensureGameHistoryEntries(S.pastGames,S.names);
+    S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
     S.handScores=[0,0];
     S.scores=[0,0];
     S.gameOver=true;
     S.phase='end';
-    END_SCORE_HOLD=[S.scores[0],S.scores[1]];
+    END_SCORE_HOLD=null;
     S.lastAdded=['',''];
     S.qwirkleAwaitSecondDigit=false;
+    S.qwirkleActivePlayer=-1;
     S.status='';
     S.statusUntil=0;
     save();render();
+    if(winner>=0) flashWinner(winner);
     return;
   }
   if(S.phase==='start'){
@@ -2258,7 +2325,7 @@ function patchMiniHistory(historyEntries) {
         const button=document.createElement('button');
         button.type='button';
         button.className='hist-mini-x';
-        button.textContent='×';
+        button.textContent='?';
         button.setAttribute('aria-label','Delete score');
         button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
         row.appendChild(button);
@@ -2292,7 +2359,7 @@ function patchMiniHistory(historyEntries) {
       }else{
         const icon=document.createElement('span');
         icon.className='hist-mini-icon';
-        icon.textContent='★';
+        icon.textContent='?';
         icon.setAttribute('aria-label','Game');
         row.appendChild(icon);
       }
@@ -2476,7 +2543,7 @@ async function doImport(){
     }
 
     if(rawLines.length > 1 && games.length === 0) {
-      setStatus('No valid games found — expected date,score1,score2 rows',5000,'error');
+      setStatus('No valid games found � expected date,score1,score2 rows',5000,'error');
       return;
     }
     
@@ -2545,7 +2612,7 @@ async function doImport(){
     save();
     render();
     setStatus(importSummary,3000,importResult.conflicts || invalidRows>0?'error':'info');
-  }catch(err){setStatus('Could not parse data — check the format and try again.',5000,'error');}
+  }catch(err){setStatus('Could not parse data � check the format and try again.',5000,'error');}
 }
 
 function cancelImport(){
@@ -2721,7 +2788,7 @@ function toggleQwirkle(enabled){
   if(S.qwirkle){
     S.target=0;
     S.pendingWin=false;
-    S.qwirkleActivePlayer=S.phase==='play'? (S.firstPlayer>=0?S.firstPlayer:0) : -1;
+    S.qwirkleActivePlayer=S.phase==='play' ? (S.firstPlayer>=0?S.firstPlayer:0) : -1;
     S.qwirkleAwaitSecondDigit=false;
     S.display='';
   }else{
@@ -2867,7 +2934,7 @@ function render(){
   
   let defaultStartStatus = '';
   const activeHelpMessage = S.helpTab === S.tab ? S.helpMessage : '';
-  const controlsDisabled = waitingForHighDouble() || S.phase === 'start';
+  const controlsDisabled = !S.qwirkle && (waitingForHighDouble() || S.phase === 'start');
   const statusText = S.status || activeHelpMessage || defaultStartStatus;
   const isNewContestHelp = !S.status && !activeHelpMessage && defaultStartStatus === 'Add player names and press Add.';
   const statusIcon = S.status || activeHelpMessage ? '&#10003;' : '?';
@@ -2881,14 +2948,14 @@ function render(){
   if (isTab0Mounted) {
     const isStart = S.phase === 'start';
     const highlightPlayers = S.qwirkle
-      ? S.phase==='play' && S.qwirkleActivePlayer>=0
+      ? S.qwirkleActivePlayer>=0
       : (S.alternate && (S.phase === 'start' || waitingForHighDouble()));
 
     // 1. Display bar
     const displayEl = document.getElementById('display-bar');
     if (displayEl) {
       displayEl.textContent = S.display || '0';
-    displayEl.className = 'display-bar hidden-entry';
+      displayEl.className = 'display-bar hidden-entry';
     }
 
     // 2. Keypad
@@ -2909,7 +2976,10 @@ function render(){
     [0, 1].forEach(i => {
       const sc = scards[i];
       if (sc) {
-        sc.className = `scard ${highlightPlayers && ((S.qwirkle && S.qwirkleActivePlayer===i) || (!S.qwirkle && S.alternate && (S.phase==='start'||waitingForHighDouble()))) ? 'select-starter' : ''} ${S.qwirkle && S.qwirkleActivePlayer===i ? 'first-player' : (S.alternate && S.showFirstPlayer && S.firstPlayer===i ? 'first-player' : '')} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
+        const showCircle = S.qwirkle
+          ? S.qwirkleActivePlayer===i
+          : (highlightPlayers || (S.alternate && S.showFirstPlayer && S.firstPlayer===i));
+        sc.className = `scard ${showCircle ? 'first-player' : ''} ${winnerFlashIdx===i ? 'winner-flash' : ''}`;
         const pname = sc.querySelector('.pname');
         const scoreTot = sc.querySelector('.score-total');
         if (pname && pname.textContent !== S.names[i]) pname.textContent = S.names[i];
@@ -2952,14 +3022,18 @@ function render(){
   if(S.tab===0){
     const isStart=S.phase==='start';
     const highlightPlayers = S.qwirkle
-      ? S.phase==='play' && S.qwirkleActivePlayer>=0
+      ? S.qwirkleActivePlayer>=0
       : (S.alternate && (S.phase === 'start' || waitingForHighDouble()));
-    const displayClass=S.display?'display-bar':'display-bar dim';
-    const cards=[0,1].map(i=>`
-      <div class="scard ${highlightPlayers && ((S.qwirkle && S.qwirkleActivePlayer===i)||(!S.qwirkle && S.alternate&&(S.phase==='start'||waitingForHighDouble())))?'select-starter':''} ${S.qwirkle&&S.qwirkleActivePlayer===i?'first-player':(S.alternate&&S.showFirstPlayer&&S.firstPlayer===i?'first-player':'')}" ondblclick="doubleTapPlayer(${i})" onclick="tapPlayer(${i},event)">
+    const cards=[0,1].map(i=>{
+      const showCircle = S.qwirkle
+        ? S.qwirkleActivePlayer===i
+        : (highlightPlayers || (S.alternate && S.showFirstPlayer && S.firstPlayer===i));
+      return `
+      <div class="scard ${showCircle?'first-player':''} ${winnerFlashIdx===i?'winner-flash':''}" ondblclick="doubleTapPlayer(${i})" onclick="tapPlayer(${i},event)">
         <div class="pname">${escapeHTML(S.names[i])}</div>
         <div class="score-total ${(END_SCORE_HOLD ? END_SCORE_HOLD[i] : (!isStart ? S.scores[i] : 0)) > 0 ? '' : 'zero'}">${END_SCORE_HOLD ? (END_SCORE_HOLD[i] > 0 ? END_SCORE_HOLD[i] : '') : (!isStart && S.scores[i] > 0 ? S.scores[i] : '')}</div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     const dominoLabel=domTile();
 
     const statusInner = statusText 
@@ -2976,7 +3050,7 @@ function render(){
           <div class="key domino-key ${controlsDisabled?'disabled':''}" onclick="callDomino(event)">${dominoLabel}</div>
         </div>
       </div>
-      ${S.display ? `<div id="display-bar" class="${displayClass}">${S.display}</div>` : ''}
+      <div id="display-bar" class="display-bar hidden-entry">${S.display || '0'}</div>
       <div class="status-bar score-status" onclick="${statusClick}">
         <div class="status-text ${(!statusText && !showHistory && !defaultStartStatus) ? 'empty' : ''}">
           ${statusInner}
@@ -3172,7 +3246,7 @@ function render(){
     const optionsTab = S.optionsTab || 'players';
     const defaultContest = currentKey===getContestKey(['Host','Guest']);
     const contestTitle = S.names[0] && S.names[1]
-      ? `${escapeHTML(S.names[0])} vs ${escapeHTML(S.names[1])}`
+      ? `${escapeHTML(S.names[0])}<span class="vs-label">vs</span>${escapeHTML(S.names[1])}`
       : 'Select a contest';
     const sheetStatus = `<div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
       <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}</div>
