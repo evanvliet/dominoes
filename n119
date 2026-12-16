@@ -1,0 +1,34 @@
+n 119
+
+qwirkle:
+need green dot on first player to start, just by convention, no need to click.
+entering 0 then 0 skips to the next player, so easy to skip to the second
+    player. background:
+        rare that scores > 9 ergo the score on single key press. But larger scores
+        possible. ideas, please implement the first:
+        + use 0 then use next two digits, next digit 0 then skip to next player
+        + double tap player to read next two digits
+        + double tap any key to append next digit
+        + scores display updates upon each key press
+
+recent score icons:
+  blue star - game
+  red x - recent score, delete score on click
+  domino icon - hand total
+  (make as from one font, similar size, etc.)
+
+
+dominoes scoring:
+    local new game A vs B
+    click A for first player
+    press 1, B and B gets one point
+    press 2 and sub-total bar shows up, flashing screen
+
+    expect:
+    no subtotal score total appearing, just number in the recent scores.
+
+handle entry error at end of game. Please comment on this approach:
+    allow previous scores to be deleted. if game
+    total not reached, append subsequent scores at that point until game score
+    reached. depends on not committing game scores to cloud until end of session.
+    unlikely this occurs long ago, so save last 2 games for end of session.
