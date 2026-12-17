@@ -1,0 +1,17 @@
+n120
+
+qwirkle:
+
+need dot to indicate which player will score. 
+new game now starts with no dot. need dot.
+
+need 0 overloading:
+enter 0 twice to switch to other player. 
+enter 0 once and folloing 2 digits are score.
+e.g. to score 11 press 011.
+
+need scores to persist for games during this session in display of recent scores.
+currently forgets scores of previous games.
+
+
+

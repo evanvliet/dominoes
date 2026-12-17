@@ -87,6 +87,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .domino-icon{width:62px;height:44px;transform:rotate(90deg);display:block;}
 .domino-key{font-size:0;}
 .status-icon{width:18px;height:18px;min-width:18px;font-size:12px;text-align:center;line-height:1;color:var(--color-text-tertiary);align-self:flex-start;display:flex;align-items:center;justify-content:center;border:0.5px solid var(--color-border-tertiary);border-radius:50%;background:transparent;padding:0;flex-shrink:0;}
+.status-icon.help-icon{color:#D85A30;border-color:#D85A30;}
 
 /* scorecards */
 .scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;min-height:92px;flex:0 0 auto;}
@@ -152,12 +153,13 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 .hist-mini-row.enter-active{transform:translateY(0);opacity:1;max-height:22px;min-height:22px;}
 .hist-mini-row.exiting-top{transform:translateY(-20px);opacity:0;max-height:0 !important;min-height:0 !important;height:0 !important;margin-top:-3px !important;margin-bottom:0 !important;padding:0 !important;pointer-events:none;}
 .hist-mini-row.removing{transform:translateX(24px);opacity:0;max-height:0 !important;min-height:0 !important;height:0 !important;margin-top:-3px !important;margin-bottom:0 !important;padding:0 !important;pointer-events:none;}
-.hist-mini-x{color:#D85A30;font-size:14px;cursor:pointer;padding:2px 5px;border:0;background:none;font:inherit;border-radius:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.1s;}
+.hist-mini-x{color:#D85A30;font-family:var(--font-sans);font-size:15px;font-weight:700;width:20px;height:16px;cursor:pointer;padding:0;border:0;background:none;border-radius:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.1s;}
 .hist-mini-x:active{background:rgba(216,90,48,0.15);transform:scale(0.88);}
-.hist-mini-old{color:var(--color-text-primary);font-size:14px;line-height:1;text-align:center;width:20px;}
+.hist-mini-old{color:var(--color-text-primary);font-family:var(--font-sans);font-size:14px;line-height:1;text-align:center;width:20px;height:16px;display:inline-flex;align-items:center;justify-content:center;}
 .hist-mini-pts{font-weight:600;color:var(--color-text-primary);min-width:24px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;}
 .hist-mini-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.hist-mini-icon{width:20px;height:16px;object-fit:contain;transform:none;flex:0 0 20px;}
+.hist-mini-icon{width:20px;height:16px;object-fit:contain;transform:none;flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-sans);line-height:1;}
+.hist-mini-star{color:#0A84FF;font-size:15px;font-weight:600;}
 .hist-mini-pair{font-weight:600;color:var(--color-text-primary);min-width:38px;text-align:right;font-variant-numeric:tabular-nums;}
 .hist-mini-label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .scard.first-player::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#1D9E75;}
@@ -341,7 +343,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.0.30g';
+const APP_VERSION = 'v2.0.42g';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -352,6 +354,7 @@ const PENDING_SYNC_KEY = 'pending_sync_games_v2';
 const CLOUD_SYNC_PREFIX = 'dom_cloud_sync:';
 const CLEAR_EPOCH_PREFIX = 'dom_clear_epoch:';
 const CLOUD_RECENT_PREFIX = 'dom_recent_cloud_import:';
+const RECENT_SCORE_GAMES = 3;
 const GAME_HISTORY = 5;
 let pendingSyncPromise = null;
 let statsYearAnimationTimer = null;
@@ -413,13 +416,19 @@ function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
 function truncateScoreHistory(history, records=[]){
   if(!Array.isArray(history)) return [];
   const gameEntries=history.filter(entry=>entry.kind==='game');
-  const keepGameIds=new Set(gameEntries.slice(-GAME_HISTORY).map(entry=>entry.id));
+  const recentGameIds=new Set(gameEntries.slice(-RECENT_SCORE_GAMES).map(entry=>entry.id));
   const liveIds=new Set((records || []).map(record=>record.id));
-  return history.filter(entry=>{
-    if(entry.kind==='game') return keepGameIds.has(entry.id);
-    if(entry.kind==='score' || entry.kind==='hand') return liveIds.has(entry.id);
-    return true;
-  });
+  let inRecentWindow=recentGameIds.size===0;
+  const kept=[];
+  for(const entry of history){
+    if(entry.kind==='game'){
+      if(recentGameIds.has(entry.id)) inRecentWindow=true;
+      kept.push(entry);
+    }else if(inRecentWindow || liveIds.has(entry.id)){
+      kept.push(entry);
+    }
+  }
+  return kept;
 }
 
 function mergeGameLists(existing, incoming){
@@ -702,7 +711,7 @@ async function saveCloudSettings(enable=S.backupEnabled){
     return;
   }
   if((sheetName && !validCloudSheetName(sheetName)) || (enable && !sheetName)){
-    setStatus('Enter a valid backup ID (1�100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
+    setStatus('Enter a valid backup ID (1–100 characters; no /, \\, ?, *, [ ], or :).',0,'error');
     return;
   }
   try{
@@ -774,7 +783,7 @@ async function createCloudSheet(){
     return;
   }
   if(!validCloudSheetName(sheetName)){
-    setStatus('Use an ASCII sheet name of 1�100 characters without /, \\, ?, *, [ ], or :.',5000,'error');
+    setStatus('Use an ASCII sheet name of 1–100 characters without /, \\, ?, *, [ ], or :.',5000,'error');
     return;
   }
   S.cloudSheetName=sheetName;
@@ -861,7 +870,7 @@ async function downloadCloudContest(){
   const scorekeeperField=document.getElementById('cloud-scorekeeper');
   const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
   if(!validCloudSheetName(sheetName)){
-    setStatus('Enter a valid sheet name (1�100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
+    setStatus('Enter a valid sheet name (1–100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
     return;
   }
   S.cloudSheetName=sheetName;
@@ -1840,7 +1849,7 @@ function showHelp(){
     S.helpMessage = `Erase removes local scores for this contest. The server copy remains and can be restored with Download.`;
   } else if (S.tab === 2) {
     S.helpMessage = {
-      players:'Select a contest, add players with +, or remove a local contest with ?. Host vs Guest cannot be removed.',
+      players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
       cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
       options:'Set dark mode, first-player guidance, Qwirkle mode, and the score needed to win.',
       data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
@@ -1935,7 +1944,7 @@ function pressKey(v){
   save();
   render();
   const el=document.getElementById('display-bar');
-  if(el){el.textContent=S.display;el.className='display-bar';}
+  if(el){el.textContent=S.display;el.className='display-bar hidden-entry';}
 }
 
 function delKey(){
@@ -1962,7 +1971,7 @@ function delKey(){
   save();
   render();
   const el=document.getElementById('display-bar');
-  if(el){el.textContent=S.display||'0';el.className='display-bar'+(S.display?'':' dim');}
+  if(el){el.textContent=S.display||'0';el.className='display-bar hidden-entry';}
 }
 
 function doubleTapPlayer(i){
@@ -2075,7 +2084,7 @@ function tapPlayer(i,event){
     S.display='';
     updatePendingScoreEntry();
     const el=document.getElementById('display-bar');
-    if(el){el.textContent='0';el.className='display-bar dim';}
+    if(el){el.textContent='0';el.className='display-bar hidden-entry';}
     return;
   }
   S.status='';S.statusUntil=0;S.helpMessage='';S.helpTab=-1;
@@ -2128,7 +2137,6 @@ function callDomino(event){
     S.status='';
     S.statusUntil=0;
     save();render();
-    if(winner>=0) flashWinner(winner);
     return;
   }
   if(S.phase==='start'){
@@ -2171,7 +2179,6 @@ function callDomino(event){
   });
 
   S.gameEndMessage = '';
-  let flashIndex=-1;
   
   if (gameEnds) {
     S.pendingWin = false;
@@ -2204,7 +2211,6 @@ function callDomino(event){
       S.showFirstPlayer = false;
       END_SCORE_HOLD = [S.scores[0], S.scores[1]];
       S.scores = [0, 0];
-      flashIndex=gameWinner;
     } else {
       const gameoverRecord={
         id:S.nextScoreRowId++,
@@ -2241,7 +2247,6 @@ function callDomino(event){
   S.helpTab=-1;
   save();
   render();
-  if(flashIndex>=0) flashWinner(flashIndex);
 }
 
 function recalcTotals(){
@@ -2279,7 +2284,6 @@ function recalcTotals(){
 }
 
 function deleteRecord(id){
-  if(S.phase==='end' || S.gameOver) return;
   const idx = S.records.findIndex(record => record.id === id);
   if(idx === -1) return;
   S.records.splice(idx,1);
@@ -2289,7 +2293,6 @@ function deleteRecord(id){
 }
 
 function deleteScore(id){
-  if(S.phase==='end' || S.gameOver) return;
   const idx = S.records.findIndex(r => r.id === id);
   if (idx === -1) return;
   const row = document.querySelector(`.hist-mini-row[data-history-id="${id}"]`);
@@ -2321,11 +2324,11 @@ function patchMiniHistory(historyEntries) {
     row.dataset.historyId=String(entry.id);
     if(entry.kind==='score'){
       const record=S.records.find(current=>current.id===entry.id && current.type==='score');
-      if(record && !S.gameOver && S.phase!=='end'){
+      if(record){
         const button=document.createElement('button');
         button.type='button';
         button.className='hist-mini-x';
-        button.textContent='?';
+        button.textContent='×';
         button.setAttribute('aria-label','Delete score');
         button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
         row.appendChild(button);
@@ -2353,13 +2356,13 @@ function patchMiniHistory(historyEntries) {
       if(entry.kind==='hand'){
         const icon=document.createElement('img');
         icon.className='hist-mini-icon';
-        icon.src='domino.svg';
+        icon.src=S.qwirkle?'qwirkle.svg':'domino.svg';
         icon.alt='Hand';
         row.appendChild(icon);
       }else{
         const icon=document.createElement('span');
-        icon.className='hist-mini-icon';
-        icon.textContent='?';
+        icon.className='hist-mini-icon hist-mini-star';
+        icon.textContent='★';
         icon.setAttribute('aria-label','Game');
         row.appendChild(icon);
       }
@@ -2543,7 +2546,7 @@ async function doImport(){
     }
 
     if(rawLines.length > 1 && games.length === 0) {
-      setStatus('No valid games found � expected date,score1,score2 rows',5000,'error');
+      setStatus('No valid games found — expected date,score1,score2 rows',5000,'error');
       return;
     }
     
@@ -2612,7 +2615,7 @@ async function doImport(){
     save();
     render();
     setStatus(importSummary,3000,importResult.conflicts || invalidRows>0?'error':'info');
-  }catch(err){setStatus('Could not parse data � check the format and try again.',5000,'error');}
+  }catch(err){setStatus('Could not parse data — check the format and try again.',5000,'error');}
 }
 
 function cancelImport(){
@@ -2788,7 +2791,7 @@ function toggleQwirkle(enabled){
   if(S.qwirkle){
     S.target=0;
     S.pendingWin=false;
-    S.qwirkleActivePlayer=S.phase==='play' ? (S.firstPlayer>=0?S.firstPlayer:0) : -1;
+    S.qwirkleActivePlayer=S.firstPlayer>=0 ? S.firstPlayer : 0;
     S.qwirkleAwaitSecondDigit=false;
     S.display='';
   }else{
@@ -2937,7 +2940,9 @@ function render(){
   const controlsDisabled = !S.qwirkle && (waitingForHighDouble() || S.phase === 'start');
   const statusText = S.status || activeHelpMessage || defaultStartStatus;
   const isNewContestHelp = !S.status && !activeHelpMessage && defaultStartStatus === 'Add player names and press Add.';
-  const statusIcon = S.status || activeHelpMessage ? '&#10003;' : '?';
+  const isHelpIcon = !(S.status || activeHelpMessage);
+  const statusIcon = isHelpIcon ? '?' : '&#10003;';
+  const statusIconClass = `status-icon${isHelpIcon ? ' help-icon' : ''}`;
   const statusClick = S.status || activeHelpMessage ? 'ackStatus()' : (isNewContestHelp ? 'S.hideNewContestHelp=true;render()' : 'showHelp()');
   
   const historyEntries = S.scoreHistory || [];
@@ -2995,7 +3000,10 @@ function render(){
     const statusTextEl = appEl.querySelector('.status-bar .status-text');
     const statusIconEl = appEl.querySelector('.status-bar .status-icon');
     if (statusBar) statusBar.setAttribute('onclick', statusClick);
-    if (statusIconEl) statusIconEl.innerHTML = statusIcon;
+    if (statusIconEl) {
+      statusIconEl.className = statusIconClass;
+      statusIconEl.innerHTML = statusIcon;
+    }
     
     if (statusTextEl) {
       if (statusText) {
@@ -3055,7 +3063,7 @@ function render(){
         <div class="status-text ${(!statusText && !showHistory && !defaultStartStatus) ? 'empty' : ''}">
           ${statusInner}
         </div>
-        <div class="status-icon">${statusIcon}</div>
+        <div class="${statusIconClass}">${statusIcon}</div>
       </div>
     `;
   } else if(S.tab===1){
@@ -3250,7 +3258,7 @@ function render(){
       : 'Select a contest';
     const sheetStatus = `<div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
       <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}</div>
-      <button class="status-icon" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</button>
+      <button class="${statusIconClass}" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</button>
     </div>`;
     let panel = '';
     let panelAction = '';
@@ -3312,7 +3320,7 @@ function render(){
 
   const showStatusBarBottom = S.tab !== 0 && S.tab !== 1;
   const clearConfirm = S.tab === 2 && S.clearConfirm;
-  const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="status-icon">${statusIcon}</div></div>`;
+  const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="${statusIconClass}">${statusIcon}</div></div>`;
   appEl.innerHTML = `<div class="tab-content">${content}${statusHtml}</div><div class="tabbar">${tabbar}</div>`;
   const scoresHistory = appEl.querySelector('.stats-scores-history');
   if(scoresHistory) {
