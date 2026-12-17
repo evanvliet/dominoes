@@ -343,7 +343,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.0.42g';
+const APP_VERSION = 'v2.0.47g';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -1824,7 +1824,7 @@ function showHelp(){
     S.helpMessage = `Erase local data for ${S.clearConfirm.names[0] || 'Player 1'} vs ${S.clearConfirm.names[1] || 'Player 2'}?\nThe server copy remains.`;
   } else if (S.tab === 0) {
     if (S.qwirkle) {
-      S.helpMessage = `Tap a player to set active, press a digit to score, or double-tap a player tile before entering a 2-digit score. Press 0 to swap/trade, and the Qwirkle tile to end the game.`;
+      S.helpMessage = `Tap a player to set active, press a digit to score, or press 0 then two digits (e.g. 011). Press 0 twice to switch players, or double-tap a player tile for two digits.`;
     } else if (S.phase === 'play') {
       S.helpMessage = `Enter number and click Player to add that to their score. Delete mistakes in recent scores by clicking red x. Replace by adding the correct score.`;
     } else if (S.phase === 'start') {
@@ -1870,7 +1870,7 @@ function resetForNewGame(){
   S.lastAdded=['',''];S.showFirstPlayer=false;S.editingIdx=-1;
   S.status='';S.statusUntil=0;S.gameEndMessage='';S.lastGameEndStatus='';S.highestDoublePlayer=-1;S.tab=0;
   S.qwirkleAwaitSecondDigit=false;
-  S.qwirkleActivePlayer=-1;
+  S.qwirkleActivePlayer=S.qwirkle ? 0 : -1;
   save();render();
 }
 
@@ -1890,14 +1890,23 @@ function pressKey(v){
     if(S.qwirkleActivePlayer<0) S.qwirkleActivePlayer=0;
     const activePlayer=S.qwirkleActivePlayer;
 
-    // 0 swaps/trades unless entering the second digit of a two-digit score
-    if(v==='0' && (!S.qwirkleAwaitSecondDigit || S.display.length===0)){
-      S.qwirkleActivePlayer=activePlayer===0?1:0;
-      S.qwirkleAwaitSecondDigit=false;
-      S.display='';
-      updatePendingScoreEntry();
-      save();render();
-      return;
+    // 0 twice switches player; 0 once arms 2-digit score entry (e.g. 0 -> 1 -> 1 = 11)
+    if(v==='0'){
+      if(S.qwirkleAwaitSecondDigit && S.display.length===0){
+        S.qwirkleActivePlayer=activePlayer===0?1:0;
+        S.qwirkleAwaitSecondDigit=false;
+        S.display='';
+        updatePendingScoreEntry();
+        save();render();
+        return;
+      }
+      if(!S.qwirkleAwaitSecondDigit){
+        S.qwirkleAwaitSecondDigit=true;
+        S.display='';
+        updatePendingScoreEntry();
+        save();render();
+        return;
+      }
     }
 
     if(S.qwirkleAwaitSecondDigit){
@@ -2123,7 +2132,6 @@ function callDomino(event){
     });
     queueFinishedGame(now);
     S.records=[];
-    S.scoreHistory=[];
     ensureGameHistoryEntries(S.pastGames,S.names);
     S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
     S.handScores=[0,0];
@@ -2133,7 +2141,7 @@ function callDomino(event){
     END_SCORE_HOLD=null;
     S.lastAdded=['',''];
     S.qwirkleAwaitSecondDigit=false;
-    S.qwirkleActivePlayer=-1;
+    S.qwirkleActivePlayer=0;
     S.status='';
     S.statusUntil=0;
     save();render();
