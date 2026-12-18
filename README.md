@@ -6,7 +6,7 @@ A lightweight browser-based scorekeeper for domino games. Record games quickly, 
 
 Visit:
 
-https://count0.cc/domc
+[github.io/dominoes](https://evanvliet.github.io/dominoes/)
 
 You will see the main scoring tab. At the start of a game, tap the player who has the highest double; that player starts. Type `?` (or tap the help icon) for instructions. Help and status messages use larger text for readability. Who starts alternates on each hand.
 
