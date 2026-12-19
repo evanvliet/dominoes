@@ -100,6 +100,38 @@ test('n117 enables Qwirkle mode and supports digit and trade entry', () => {
   assert.equal(state.qwirkleAwaitSecondDigit, false);
 });
 
+test('n121 deletes all scores from the selected live row onward', () => {
+  const { context, state } = createApp();
+  context.tapPlayer(0, { detail: 1 });
+  state.display = '3';
+  context.tapPlayer(0, { detail: 1 });
+  state.display = '5';
+  context.tapPlayer(1, { detail: 1 });
+
+  assert.ok(state.records.length >= 2);
+  const firstId = state.records[0].id;
+  context.deleteRecord(firstId);
+  assert.equal(state.records.length, 0);
+  assert.equal(state.scores[0], 0);
+  assert.equal(state.scores[1], 0);
+});
+
+test('n121 preserves Qwirkle recent-score history across games', () => {
+  const { context, state } = createApp();
+  context.toggleQwirkle(true);
+  state.display = '11';
+  context.tapPlayer(0, { detail: 1 });
+  assert.equal(state.scores[0], 11);
+  context.callDomino();
+  assert.equal(state.phase, 'end');
+  assert.ok(state.scoreHistory.some(entry => entry.kind === 'score' && entry.points === 11));
+
+  context.pressKey('7');
+  context.tapPlayer(1, { detail: 1 });
+  assert.equal(state.scores[1], 7);
+  assert.ok(state.records.some(record => record.type === 'score'));
+});
+
 test('cloud settings create or link a matching sheet and reject mismatched sheets', async () => {
   const calls = [];
   const fetch = async (url, options) => {

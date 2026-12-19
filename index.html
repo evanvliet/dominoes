@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="Dominoes"/>
 <link rel="icon" type="image/svg+xml" href="domino.svg">
-<link rel="apple-touch-icon" href="domino.svg">
+<link rel="apple-touch-icon" href="domino.png">
 <link rel="manifest" href="manifest.json">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
 <title>Dominoes Scorer</title>
@@ -343,7 +343,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.0';
+const APP_VERSION = 'v2.1.1';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -509,6 +509,7 @@ const S={
   qwirkle:false,
   qwirkleActivePlayer:-1,
   qwirkleAwaitSecondDigit:false,
+  qwirkleArmedByZero:false,
   qwirkleLastTapPlayer:-1,
   qwirkleLastTapTime:0,
   optionsTab:'players',
@@ -534,6 +535,7 @@ const S={
   cloudScorekeeper:''
 };
 let LAST_STATUS_SET=0;
+let cloudSyncFailureWarningShown=false;
 // Final scores shown on the tiles after a game ends, until the next click anywhere.
 let END_SCORE_HOLD = null;
 let winnerFlashIdx=-1;
@@ -1061,6 +1063,8 @@ function saveCloudSyncDiagnostic(error, contestKey, config, fallbackOperation){
 function reportCloudSyncFailure(error, contestKey, config, fallbackOperation){
   const diagnostic=saveCloudSyncDiagnostic(error,contestKey,config,fallbackOperation);
   if(getContestKey(S.names)!==contestKey) return;
+  if(cloudSyncFailureWarningShown) return;
+  cloudSyncFailureWarningShown=true;
   const status=diagnostic.httpStatus ? ` (HTTP ${diagnostic.httpStatus})` : '';
   setStatus(`Cloud ${diagnostic.operation} failed${status}. Copy diagnostics in Cloud settings for details.`,7000,'error');
 }
@@ -1359,6 +1363,7 @@ function load(){
       S.qwirkle=false;
       S.qwirkleActivePlayer=-1;
       S.qwirkleAwaitSecondDigit=false;
+      S.qwirkleArmedByZero=false;
       S.gameOver=false;
       S.phase='start';
       S.firstPlayer=-1;
@@ -1446,6 +1451,7 @@ function load(){
     if(typeof S.qwirkle === 'undefined') S.qwirkle = false;
     if(typeof S.qwirkleActivePlayer === 'undefined') S.qwirkleActivePlayer = -1;
     if(typeof S.qwirkleAwaitSecondDigit === 'undefined') S.qwirkleAwaitSecondDigit = false;
+    if(typeof S.qwirkleArmedByZero === 'undefined') S.qwirkleArmedByZero = false;
     if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
@@ -1540,7 +1546,8 @@ function updateContest() {
     alternate: S.alternate,
     qwirkle: S.qwirkle,
     qwirkleActivePlayer: S.qwirkleActivePlayer,
-    qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit
+    qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit,
+    qwirkleArmedByZero: S.qwirkleArmedByZero
   };
 }
 
@@ -1569,7 +1576,8 @@ function createEmptyContest(names) {
     alternate:true,
     qwirkle:false,
     qwirkleActivePlayer:-1,
-    qwirkleAwaitSecondDigit:false
+    qwirkleAwaitSecondDigit:false,
+    qwirkleArmedByZero:false
   };
 }
 
@@ -1776,6 +1784,7 @@ function commitQwirkleScore(playerIdx, pts){
   }
   S.display='';
   S.qwirkleAwaitSecondDigit=false;
+  S.qwirkleArmedByZero=false;
   S.qwirkleActivePlayer=playerIdx===0?1:0;
 }
 
@@ -1870,6 +1879,7 @@ function resetForNewGame(){
   S.lastAdded=['',''];S.showFirstPlayer=false;S.editingIdx=-1;
   S.status='';S.statusUntil=0;S.gameEndMessage='';S.lastGameEndStatus='';S.highestDoublePlayer=-1;S.tab=0;
   S.qwirkleAwaitSecondDigit=false;
+  S.qwirkleArmedByZero=false;
   S.qwirkleActivePlayer=S.qwirkle ? 0 : -1;
   save();render();
 }
@@ -1895,13 +1905,26 @@ function pressKey(v){
       if(S.qwirkleAwaitSecondDigit && S.display.length===0){
         S.qwirkleActivePlayer=activePlayer===0?1:0;
         S.qwirkleAwaitSecondDigit=false;
+        S.qwirkleArmedByZero=false;
         S.display='';
         updatePendingScoreEntry();
         save();render();
         return;
       }
+      if(S.qwirkleAwaitSecondDigit && S.display.length>0){
+        const pts=parseInt(S.display,10);
+        if(pts>0) commitQwirkleScore(activePlayer,pts);
+        else{
+          S.display='';
+          S.qwirkleAwaitSecondDigit=false;
+          updatePendingScoreEntry();
+        }
+        save();render();
+        return;
+      }
       if(!S.qwirkleAwaitSecondDigit){
         S.qwirkleAwaitSecondDigit=true;
+        S.qwirkleArmedByZero=true;
         S.display='';
         updatePendingScoreEntry();
         save();render();
@@ -1912,6 +1935,12 @@ function pressKey(v){
     if(S.qwirkleAwaitSecondDigit){
       if(S.display.length===0){
         S.display=v;
+        updatePendingScoreEntry();
+        save();render();
+        return;
+      }
+      if(!S.qwirkleArmedByZero){
+        S.display=(S.display+v).slice(0,3);
         updatePendingScoreEntry();
         save();render();
         return;
@@ -1928,10 +1957,8 @@ function pressKey(v){
       return;
     }
 
-    const pts=parseInt(v,10);
-    if(pts>0){
-      commitQwirkleScore(activePlayer,pts);
-    }
+    S.display=(S.display+v).slice(0,3);
+    updatePendingScoreEntry();
     save();render();
     return;
   }
@@ -1996,6 +2023,7 @@ function doubleTapPlayer(i){
   if(S.phase==='start') S.phase='play';
   S.qwirkleActivePlayer=i;
   S.qwirkleAwaitSecondDigit=true;
+  S.qwirkleArmedByZero=false;
   S.qwirkleLastTapPlayer=-1;
   S.qwirkleLastTapTime=0;
   if(S.display) updatePendingScoreEntry();
@@ -2133,7 +2161,7 @@ function callDomino(event){
     queueFinishedGame(now);
     S.records=[];
     ensureGameHistoryEntries(S.pastGames,S.names);
-    S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
+    S.shouldScrollHistory=true;
     S.handScores=[0,0];
     S.scores=[0,0];
     S.gameOver=true;
@@ -2294,8 +2322,9 @@ function recalcTotals(){
 function deleteRecord(id){
   const idx = S.records.findIndex(record => record.id === id);
   if(idx === -1) return;
-  S.records.splice(idx,1);
-  S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==id);
+  const removedIds=new Set(S.records.slice(idx).map(record=>record.id));
+  S.records.splice(idx);
+  S.scoreHistory=S.scoreHistory.filter(entry=>!removedIds.has(entry.id));
   recalcTotals();S.gameOver=false;S.pendingWin=false;
   save();render();
 }
@@ -2333,13 +2362,22 @@ function patchMiniHistory(historyEntries) {
     if(entry.kind==='score'){
       const record=S.records.find(current=>current.id===entry.id && current.type==='score');
       if(record){
-        const button=document.createElement('button');
-        button.type='button';
-        button.className='hist-mini-x';
-        button.textContent='×';
-        button.setAttribute('aria-label','Delete score');
-        button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
-        row.appendChild(button);
+        const lastLiveScore=[...S.records].reverse().find(current=>current.type==='score');
+        if(lastLiveScore && lastLiveScore.id===entry.id){
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='hist-mini-x';
+          button.textContent='×';
+          button.setAttribute('aria-label','Delete score');
+          button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
+          row.appendChild(button);
+        }else{
+          const old=document.createElement('span');
+          old.className='hist-mini-old';
+          old.textContent='-';
+          old.setAttribute('aria-label','Cannot delete earlier score');
+          row.appendChild(old);
+        }
       }else if(entry.pending){
         const blank=document.createElement('span');
         blank.className='hist-mini-old';
@@ -2715,6 +2753,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.qwirkle = typeof c.qwirkle === 'boolean' ? c.qwirkle : false;
     S.qwirkleActivePlayer = typeof c.qwirkleActivePlayer === 'number' ? c.qwirkleActivePlayer : -1;
     S.qwirkleAwaitSecondDigit = typeof c.qwirkleAwaitSecondDigit === 'boolean' ? c.qwirkleAwaitSecondDigit : false;
+    S.qwirkleArmedByZero = typeof c.qwirkleArmedByZero === 'boolean' ? c.qwirkleArmedByZero : false;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
@@ -2737,6 +2776,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.qwirkle = false;
     S.qwirkleActivePlayer = -1;
     S.qwirkleAwaitSecondDigit = false;
+    S.qwirkleArmedByZero = false;
   }
   S.names = [...newNames];
   S.statsYear = 'all';
@@ -2801,11 +2841,13 @@ function toggleQwirkle(enabled){
     S.pendingWin=false;
     S.qwirkleActivePlayer=S.firstPlayer>=0 ? S.firstPlayer : 0;
     S.qwirkleAwaitSecondDigit=false;
+    S.qwirkleArmedByZero=false;
     S.display='';
   }else{
     S.target=50;
     S.qwirkleActivePlayer=-1;
     S.qwirkleAwaitSecondDigit=false;
+    S.qwirkleArmedByZero=false;
   }
   save();
   render();
