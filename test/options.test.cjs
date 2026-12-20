@@ -89,18 +89,65 @@ test('n117 enables Qwirkle mode and supports digit and trade entry', () => {
   assert.match(context.domTile(), /qwirkle\.svg/);
 
   context.pressKey('8');
-  assert.equal(state.display, '8');
-  context.doubleTapPlayer(0);
-  assert.equal(state.qwirkleActivePlayer, 0);
-  assert.equal(state.qwirkleAwaitSecondDigit, true);
-  context.pressKey('5');
-  assert.equal(state.display, '85');
+  assert.equal(state.scores[0], 8);
+  assert.equal(state.display, '');
+  assert.equal(state.qwirkleActivePlayer, 1);
   context.pressKey('0');
+  context.pressKey('0');
+  assert.equal(state.qwirkleActivePlayer, 0);
+  context.pressKey('0');
+  context.pressKey('1');
+  context.pressKey('1');
+  assert.equal(state.scores[0], 19);
   assert.equal(state.display, '');
   assert.equal(state.qwirkleAwaitSecondDigit, false);
 });
 
-test('n121 deletes all scores from the selected live row onward', () => {
+test('n122 Dominoes deletes ordinary scores singly and final game scores with subsequent rows', () => {
+  const { context, state } = createApp();
+  context.tapPlayer(0, { detail: 1 });
+  state.display = '3';
+  context.tapPlayer(0, { detail: 1 });
+  state.display = '5';
+  context.tapPlayer(1, { detail: 1 });
+
+  const firstId = state.records[0].id;
+  context.deleteRecord(firstId);
+  assert.equal(state.records.length, 1);
+  assert.equal(state.scores[0], 0);
+  assert.equal(state.scores[1], 5);
+
+  state.target = 5;
+  state.pendingWin = true;
+  context.callDomino();
+  assert.ok(state.records.some(record => record.id === state.deletableFinalScoreId));
+  context.deleteRecord(state.deletableFinalScoreId);
+  assert.equal(state.records.length, 0);
+});
+
+test('n123 Qwirkle alternates automatically and overloads 0 for two-digit scores', () => {
+  const { context, state } = createApp();
+  context.toggleQwirkle(true);
+  assert.equal(state.qwirkleActivePlayer, 0);
+  context.pressKey('7');
+  assert.equal(state.scores[0], 7);
+  assert.equal(state.qwirkleActivePlayer, 1);
+  context.pressKey('8');
+  assert.equal(state.scores[1], 8);
+  assert.equal(state.qwirkleActivePlayer, 0);
+
+  context.pressKey('0');
+  context.pressKey('1');
+  context.pressKey('1');
+  assert.equal(state.scores[0], 18);
+  assert.equal(state.qwirkleActivePlayer, 1);
+
+  context.pressKey('0');
+  context.pressKey('0');
+  assert.equal(state.qwirkleActivePlayer, 0);
+});
+
+test('n122 deletes an ordinary Dominoes score without removing subsequent scores', () => {
   const { context, state } = createApp();
   context.tapPlayer(0, { detail: 1 });
   state.display = '3';
@@ -111,24 +158,26 @@ test('n121 deletes all scores from the selected live row onward', () => {
   assert.ok(state.records.length >= 2);
   const firstId = state.records[0].id;
   context.deleteRecord(firstId);
-  assert.equal(state.records.length, 0);
+  assert.equal(state.records.length, 1);
   assert.equal(state.scores[0], 0);
-  assert.equal(state.scores[1], 0);
+  assert.equal(state.scores[1], 5);
 });
 
-test('n121 preserves Qwirkle recent-score history across games', () => {
+test('n123 preserves Qwirkle recent-score history across games', () => {
   const { context, state } = createApp();
   context.toggleQwirkle(true);
-  state.display = '11';
-  context.tapPlayer(0, { detail: 1 });
+  context.pressKey('0');
+  context.pressKey('1');
+  context.pressKey('1');
   assert.equal(state.scores[0], 11);
   context.callDomino();
   assert.equal(state.phase, 'end');
   assert.ok(state.scoreHistory.some(entry => entry.kind === 'score' && entry.points === 11));
 
   context.pressKey('7');
+  assert.equal(state.scores[0], 7);
   context.tapPlayer(1, { detail: 1 });
-  assert.equal(state.scores[1], 7);
+  assert.equal(state.scores[1], 0);
   assert.ok(state.records.some(record => record.type === 'score'));
 });
 

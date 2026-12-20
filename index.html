@@ -343,7 +343,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.1';
+const APP_VERSION = 'v2.1.2';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -415,20 +415,7 @@ function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
 
 function truncateScoreHistory(history, records=[]){
   if(!Array.isArray(history)) return [];
-  const gameEntries=history.filter(entry=>entry.kind==='game');
-  const recentGameIds=new Set(gameEntries.slice(-RECENT_SCORE_GAMES).map(entry=>entry.id));
-  const liveIds=new Set((records || []).map(record=>record.id));
-  let inRecentWindow=recentGameIds.size===0;
-  const kept=[];
-  for(const entry of history){
-    if(entry.kind==='game'){
-      if(recentGameIds.has(entry.id)) inRecentWindow=true;
-      kept.push(entry);
-    }else if(inRecentWindow || liveIds.has(entry.id)){
-      kept.push(entry);
-    }
-  }
-  return kept;
+  return history;
 }
 
 function mergeGameLists(existing, incoming){
@@ -510,6 +497,8 @@ const S={
   qwirkleActivePlayer:-1,
   qwirkleAwaitSecondDigit:false,
   qwirkleArmedByZero:false,
+  deletableFinalScoreId:null,
+  deletableFinalScoreId:null,
   qwirkleLastTapPlayer:-1,
   qwirkleLastTapTime:0,
   optionsTab:'players',
@@ -1364,6 +1353,7 @@ function load(){
       S.qwirkleActivePlayer=-1;
       S.qwirkleAwaitSecondDigit=false;
       S.qwirkleArmedByZero=false;
+      S.deletableFinalScoreId=null;
       S.gameOver=false;
       S.phase='start';
       S.firstPlayer=-1;
@@ -1452,6 +1442,7 @@ function load(){
     if(typeof S.qwirkleActivePlayer === 'undefined') S.qwirkleActivePlayer = -1;
     if(typeof S.qwirkleAwaitSecondDigit === 'undefined') S.qwirkleAwaitSecondDigit = false;
     if(typeof S.qwirkleArmedByZero === 'undefined') S.qwirkleArmedByZero = false;
+    if(typeof S.deletableFinalScoreId === 'undefined') S.deletableFinalScoreId = null;
     if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
@@ -1547,7 +1538,8 @@ function updateContest() {
     qwirkle: S.qwirkle,
     qwirkleActivePlayer: S.qwirkleActivePlayer,
     qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit,
-    qwirkleArmedByZero: S.qwirkleArmedByZero
+    qwirkleArmedByZero: S.qwirkleArmedByZero,
+    deletableFinalScoreId: S.deletableFinalScoreId,
   };
 }
 
@@ -1577,7 +1569,8 @@ function createEmptyContest(names) {
     qwirkle:false,
     qwirkleActivePlayer:-1,
     qwirkleAwaitSecondDigit:false,
-    qwirkleArmedByZero:false
+    qwirkleArmedByZero:false,
+    deletableFinalScoreId:null,
   };
 }
 
@@ -1894,71 +1887,46 @@ function pressKey(v){
       S.records=[];
       S.display='';
       S.qwirkleAwaitSecondDigit=false;
+      S.qwirkleArmedByZero=false;
       S.lastAdded=['',''];
     }
     if(S.phase==='start') S.phase='play';
     if(S.qwirkleActivePlayer<0) S.qwirkleActivePlayer=0;
     const activePlayer=S.qwirkleActivePlayer;
 
-    // 0 twice switches player; 0 once arms 2-digit score entry (e.g. 0 -> 1 -> 1 = 11)
     if(v==='0'){
-      if(S.qwirkleAwaitSecondDigit && S.display.length===0){
+      if(S.qwirkleAwaitSecondDigit && S.display===''){
         S.qwirkleActivePlayer=activePlayer===0?1:0;
         S.qwirkleAwaitSecondDigit=false;
         S.qwirkleArmedByZero=false;
+        save();render();
+        return;
+      }
+      if(S.qwirkleAwaitSecondDigit && S.display.length===1){
+        commitQwirkleScore(activePlayer,parseInt(S.display+'0',10));
         S.display='';
-        updatePendingScoreEntry();
         save();render();
         return;
       }
-      if(S.qwirkleAwaitSecondDigit && S.display.length>0){
-        const pts=parseInt(S.display,10);
-        if(pts>0) commitQwirkleScore(activePlayer,pts);
-        else{
-          S.display='';
-          S.qwirkleAwaitSecondDigit=false;
-          updatePendingScoreEntry();
-        }
-        save();render();
-        return;
-      }
-      if(!S.qwirkleAwaitSecondDigit){
-        S.qwirkleAwaitSecondDigit=true;
-        S.qwirkleArmedByZero=true;
-        S.display='';
-        updatePendingScoreEntry();
-        save();render();
-        return;
-      }
+      S.qwirkleAwaitSecondDigit=true;
+      S.qwirkleArmedByZero=true;
+      S.display='';
+      save();render();
+      return;
     }
 
     if(S.qwirkleAwaitSecondDigit){
       if(S.display.length===0){
         S.display=v;
-        updatePendingScoreEntry();
         save();render();
         return;
       }
-      if(!S.qwirkleArmedByZero){
-        S.display=(S.display+v).slice(0,3);
-        updatePendingScoreEntry();
-        save();render();
-        return;
-      }
-      const combined=parseInt(S.display+v,10);
-      if(combined>0){
-        commitQwirkleScore(activePlayer,combined);
-      }else{
-        S.display='';
-        S.qwirkleAwaitSecondDigit=false;
-        updatePendingScoreEntry();
-      }
+      commitQwirkleScore(activePlayer,parseInt(S.display+v,10));
+      S.display='';
       save();render();
       return;
     }
-
-    S.display=(S.display+v).slice(0,3);
-    updatePendingScoreEntry();
+    commitQwirkleScore(activePlayer,parseInt(v,10));
     save();render();
     return;
   }
@@ -2159,7 +2127,9 @@ function callDomino(event){
       scorekeeper:S.scorekeeperName.trim()||S.names[0]
     });
     queueFinishedGame(now);
-    S.records=[];
+    const lastLiveScore=[...S.records].reverse().find(record=>record.type==='score');
+    S.deletableFinalScoreId=lastLiveScore ? lastLiveScore.id : null;
+    S.lastGameRecentScores=S.records.filter(record=>record.type==='score').slice(-4).map(record=>({...record}));
     ensureGameHistoryEntries(S.pastGames,S.names);
     S.shouldScrollHistory=true;
     S.handScores=[0,0];
@@ -2218,6 +2188,8 @@ function callDomino(event){
   
   if (gameEnds) {
     S.pendingWin = false;
+    const lastLiveScore=[...S.records].reverse().find(record=>record.type==='score');
+    S.deletableFinalScoreId=lastLiveScore ? lastLiveScore.id : null;
     
     if (S.scores[0] !== S.scores[1]) {
       const gameWinner = S.scores[0] > S.scores[1] ? 0 : 1;
@@ -2321,17 +2293,55 @@ function recalcTotals(){
 
 function deleteRecord(id){
   const idx = S.records.findIndex(record => record.id === id);
-  if(idx === -1) return;
-  const removedIds=new Set(S.records.slice(idx).map(record=>record.id));
-  S.records.splice(idx);
-  S.scoreHistory=S.scoreHistory.filter(entry=>!removedIds.has(entry.id));
+  if(idx === -1 && id!==S.deletableFinalScoreId) return;
+  const cascade=id===S.deletableFinalScoreId;
+  let markerIndex=-1;
+  if(cascade){
+    for(let i=S.scoreHistory.length-1;i>=0;i--){
+      if(S.scoreHistory[i].id===id){markerIndex=i;break;}
+    }
+  }
+  const removedIds=cascade && idx>=0
+    ? new Set(S.records.slice(idx).map(record=>record.id))
+    : new Set([id]);
+  if(cascade && idx>=0){
+    S.records.splice(idx);
+  }else if(idx>=0){
+    S.records.splice(idx,1);
+  }
+  if(cascade && idx===-1){
+    S.records=[];
+  }
+  if(cascade && idx===-1){
+    S.scoreHistory=markerIndex>=0 ? S.scoreHistory.slice(0,markerIndex) : S.scoreHistory;
+  }else{
+    S.scoreHistory=S.scoreHistory.filter(entry=>!removedIds.has(entry.id));
+  }
+  if(cascade){
+    if(idx===-1){
+      if(S.pastGames.length) S.pastGames.shift();
+    }else if(S.pastGames.length){
+      S.pastGames.shift();
+    }
+  }
+  if(cascade){
+    S.deletableFinalScoreId=null;
+  }
+  if(cascade && S.qwirkle){
+    if(S.pastGames.length) S.pastGames.shift();
+    let gameIndex=-1;
+    for(let i=S.scoreHistory.length-1;i>=0;i--){
+      if(S.scoreHistory[i].kind==='game'){gameIndex=i;break;}
+    }
+    if(gameIndex>=0) S.scoreHistory.splice(gameIndex,1);
+  }
   recalcTotals();S.gameOver=false;S.pendingWin=false;
   save();render();
 }
 
 function deleteScore(id){
   const idx = S.records.findIndex(r => r.id === id);
-  if (idx === -1) return;
+  if (idx === -1 && id!==S.deletableFinalScoreId) return;
   const row = document.querySelector(`.hist-mini-row[data-history-id="${id}"]`);
   if (row) {
     row.classList.add('removing');
@@ -2362,8 +2372,8 @@ function patchMiniHistory(historyEntries) {
     if(entry.kind==='score'){
       const record=S.records.find(current=>current.id===entry.id && current.type==='score');
       if(record){
-        const lastLiveScore=[...S.records].reverse().find(current=>current.type==='score');
-        if(lastLiveScore && lastLiveScore.id===entry.id){
+        const isDeletableFinal=entry.id===S.deletableFinalScoreId;
+        if(isDeletableFinal || S.phase==='play'||S.phase==='start'){
           const button=document.createElement('button');
           button.type='button';
           button.className='hist-mini-x';
@@ -2385,11 +2395,21 @@ function patchMiniHistory(historyEntries) {
         blank.setAttribute('aria-label','Score awaiting player');
         row.appendChild(blank);
       }else{
+        if(entry.id===S.deletableFinalScoreId){
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='hist-mini-x';
+          button.textContent='×';
+          button.setAttribute('aria-label','Delete final score');
+          button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
+          row.appendChild(button);
+        }else{
         const old=document.createElement('span');
         old.className='hist-mini-old';
         old.textContent='-';
         old.setAttribute('aria-label','Previous game score');
         row.appendChild(old);
+        }
       }
       const points=document.createElement('span');
       points.className='hist-mini-pts';
@@ -2754,6 +2774,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.qwirkleActivePlayer = typeof c.qwirkleActivePlayer === 'number' ? c.qwirkleActivePlayer : -1;
     S.qwirkleAwaitSecondDigit = typeof c.qwirkleAwaitSecondDigit === 'boolean' ? c.qwirkleAwaitSecondDigit : false;
     S.qwirkleArmedByZero = typeof c.qwirkleArmedByZero === 'boolean' ? c.qwirkleArmedByZero : false;
+    S.deletableFinalScoreId = c.deletableFinalScoreId || null;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
@@ -2777,6 +2798,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.qwirkleActivePlayer = -1;
     S.qwirkleAwaitSecondDigit = false;
     S.qwirkleArmedByZero = false;
+    S.deletableFinalScoreId = null;
   }
   S.names = [...newNames];
   S.statsYear = 'all';
