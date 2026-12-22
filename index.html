@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="Dominoes"/>
 <link rel="icon" type="image/svg+xml" href="domino.svg">
-<link rel="apple-touch-icon" href="domino.png">
+<link rel="apple-touch-icon" href="domino.svg">
 <link rel="manifest" href="manifest.json">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
 <title>Dominoes Scorer</title>
@@ -343,7 +343,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.2';
+const APP_VERSION = 'v2.1.126';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -356,7 +356,9 @@ const CLEAR_EPOCH_PREFIX = 'dom_clear_epoch:';
 const CLOUD_RECENT_PREFIX = 'dom_recent_cloud_import:';
 const RECENT_SCORE_GAMES = 3;
 const GAME_HISTORY = 5;
+const GAME_END_COMMIT_DELAY_MS = 60000;
 let pendingSyncPromise = null;
+let pendingGameEndTimer = null;
 let statsYearAnimationTimer = null;
 let optionsDataSnapTimer = null;
 let startupLoading = true;
@@ -415,7 +417,20 @@ function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
 
 function truncateScoreHistory(history, records=[]){
   if(!Array.isArray(history)) return [];
-  return history;
+  const gameEntries=history.filter(entry=>entry.kind==='game');
+  const recentGameIds=new Set(gameEntries.slice(-RECENT_SCORE_GAMES).map(entry=>entry.id));
+  const liveIds=new Set((records || []).map(record=>record.id));
+  let inRecentWindow=recentGameIds.size===0;
+  const kept=[];
+  for(const entry of history){
+    if(entry.kind==='game'){
+      if(recentGameIds.has(entry.id)) inRecentWindow=true;
+      kept.push(entry);
+    }else if(inRecentWindow || liveIds.has(entry.id)){
+      kept.push(entry);
+    }
+  }
+  return kept;
 }
 
 function mergeGameLists(existing, incoming){
@@ -496,9 +511,6 @@ const S={
   qwirkle:false,
   qwirkleActivePlayer:-1,
   qwirkleAwaitSecondDigit:false,
-  qwirkleArmedByZero:false,
-  deletableFinalScoreId:null,
-  deletableFinalScoreId:null,
   qwirkleLastTapPlayer:-1,
   qwirkleLastTapTime:0,
   optionsTab:'players',
@@ -513,10 +525,12 @@ const S={
   statsYearError:'',
   gameEndMessage:'',
   lastGameEndStatus:'',
+  pendingGameEnd:null,
   clearConfirm:null,
   backupEnabled:false,
   cloudSyncDiagnostic:null,
   cloudSyncDiagnosticContest:'',
+  cloudSyncWarnedContest:'',
   optionsDataMode:'empty',
   optionsDataText:'',
   optionsDataDirty:false,
@@ -524,7 +538,6 @@ const S={
   cloudScorekeeper:''
 };
 let LAST_STATUS_SET=0;
-let cloudSyncFailureWarningShown=false;
 // Final scores shown on the tiles after a game ends, until the next click anywhere.
 let END_SCORE_HOLD = null;
 let winnerFlashIdx=-1;
@@ -736,6 +749,7 @@ async function saveCloudSettings(enable=S.backupEnabled){
         S.scriptVersion=scriptVersion;
         S.cloudSheetName=sheetName;
         S.cloudScorekeeper=scorekeeper;
+        S.cloudSyncWarnedContest='';
         save();
         render();
       }else{
@@ -787,6 +801,7 @@ async function createCloudSheet(){
     S.optionsDataMode='empty';
     S.cloudSheetName='';
     S.cloudScorekeeper='';
+    S.cloudSyncWarnedContest='';
     save();
     render();
     const upload=await appendContestDataToCloud(games,names);
@@ -822,6 +837,7 @@ async function createCloudSheet(){
       S.optionsDataMode='empty';
       S.cloudSheetName='';
       S.cloudScorekeeper='';
+      S.cloudSyncWarnedContest='';
       save();
       render();
     }
@@ -905,6 +921,7 @@ async function downloadCloudContest(){
     S.optionsDataMode='empty';
     S.cloudSheetName='';
     S.cloudScorekeeper='';
+    S.cloudSyncWarnedContest='';
     S.tab=2;
     switchContest(names,wasActive);
     S.scorekeeperName=scorekeeper;
@@ -959,6 +976,7 @@ function getVersionStamp(){
 }
 
 async function fetchScriptVersion(){
+  if(navigator.onLine === false) return;
   const contest=getContestKey(S.names);
   const url = getBackupUrl(contest);
   if(!url) {
@@ -1052,8 +1070,8 @@ function saveCloudSyncDiagnostic(error, contestKey, config, fallbackOperation){
 function reportCloudSyncFailure(error, contestKey, config, fallbackOperation){
   const diagnostic=saveCloudSyncDiagnostic(error,contestKey,config,fallbackOperation);
   if(getContestKey(S.names)!==contestKey) return;
-  if(cloudSyncFailureWarningShown) return;
-  cloudSyncFailureWarningShown=true;
+  if(S.cloudSyncWarnedContest===contestKey) return;
+  S.cloudSyncWarnedContest=contestKey;
   const status=diagnostic.httpStatus ? ` (HTTP ${diagnostic.httpStatus})` : '';
   setStatus(`Cloud ${diagnostic.operation} failed${status}. Copy diagnostics in Cloud settings for details.`,7000,'error');
 }
@@ -1124,20 +1142,127 @@ function normalizeGameDate(input) {
   return { date: String(input), time: String(input) };
 }
 
-function queueFinishedGame(dateObj = new Date()){
-  const contestKey = getContestKey(S.names);
+function queueFinishedGameRecord(gameData){
+  if(!gameData) return;
+  const contestKey = gameData.contest || getContestKey(gameData.names || S.names);
   const games = readPendingGames();
+  const names = Array.isArray(gameData.names) ? [...gameData.names] : [...S.names];
+  const scores = Array.isArray(gameData.scores) ? gameData.scores : [Number(gameData.p1_score || 0), Number(gameData.p2_score || 0)];
   const game = {
-    date: formatIsoDate(dateObj),
+    date: gameData.date || formatIsoDate(new Date()),
     contest: contestKey,
-    names: [...S.names],
-    p1_score: S.scores[0],
-    p2_score: S.scores[1],
-    scorekeeper: S.scorekeeperName.trim() || S.names[0]
+    names,
+    p1_score: Number(scores[0] || 0),
+    p2_score: Number(scores[1] || 0),
+    scorekeeper: String(gameData.scorekeeper || S.scorekeeperName || names[0]).trim() || names[0]
   };
   if(!games.some(item => item.contest === contestKey && gameKey(item) === gameKey(game))) games.push(game);
   writePendingGames(games);
-  if(S.backupEnabled) syncPendingGames();
+  if(contestKey === getContestKey(S.names) && S.backupEnabled) syncPendingGames();
+}
+
+function queueFinishedGame(dateObj = new Date()){
+  queueFinishedGameRecord({
+    date: formatIsoDate(dateObj),
+    contest: getContestKey(S.names),
+    names: [...S.names],
+    scores: [S.scores[0], S.scores[1]],
+    scorekeeper: S.scorekeeperName.trim() || S.names[0]
+  });
+}
+
+function getPendingGameEndForContest(contestKey){
+  if(contestKey === getContestKey(S.names)) return S.pendingGameEnd || null;
+  const contest = S.contests && S.contests[contestKey];
+  return contest ? (contest.pendingGameEnd || null) : null;
+}
+
+function pruneCommittedRecords(target){
+  if(!target || !Array.isArray(target.records) || !Array.isArray(target.scoreHistory)) return;
+  target.scoreHistory = truncateScoreHistory(target.scoreHistory, target.records);
+  const keptIds = new Set(target.scoreHistory.map(entry => entry.id));
+  const lastGameIdx = (() => {
+    for(let i = target.records.length - 1; i >= 0; i--){
+      if(target.records[i].type === 'gameover') return i;
+    }
+    return -1;
+  })();
+  target.records = target.records.filter((rec, idx) => idx >= lastGameIdx || keptIds.has(rec.id));
+}
+
+function commitPendingGameEnd(contestKey, options = {}){
+  const { skipRender = false, skipSave = false } = options;
+  const activeKey = getContestKey(S.names);
+  const isActive = contestKey === activeKey;
+  const target = isActive ? S : (S.contests && S.contests[contestKey]);
+  if(!target || !target.pendingGameEnd) return false;
+  const pge = target.pendingGameEnd;
+  target.pendingGameEnd = null;
+  if(!pge.committed){
+    queueFinishedGameRecord(pge);
+  }
+  pruneCommittedRecords(target);
+  if(!skipSave){
+    if(isActive) save();
+    else {
+      try{ localStorage.setItem(SK, JSON.stringify(S)); }catch(e){}
+    }
+  }
+  if(isActive && !skipRender) render();
+  return true;
+}
+
+function flushAllPendingGameEnds(){
+  const keys = new Set(Object.keys(S.contests || {}));
+  const activeKey = getContestKey(S.names);
+  if(activeKey) keys.add(activeKey);
+  let committedAny = false;
+  keys.forEach(key => {
+    if(commitPendingGameEnd(key, { skipRender: true, skipSave: true })) committedAny = true;
+  });
+  if(pendingGameEndTimer){
+    clearTimeout(pendingGameEndTimer);
+    pendingGameEndTimer = null;
+  }
+  if(committedAny) save();
+  return committedAny;
+}
+
+function lockPendingGameEndOnNewScore(){
+  if(S.pendingGameEnd && !S.pendingGameEnd.locked){
+    S.pendingGameEnd.locked = true;
+  }
+}
+
+function schedulePendingGameEndCommits(){
+  if(pendingGameEndTimer){
+    clearTimeout(pendingGameEndTimer);
+    pendingGameEndTimer = null;
+  }
+  const activeKey = getContestKey(S.names);
+  const keys = new Set(Object.keys(S.contests || {}));
+  if(activeKey) keys.add(activeKey);
+  let nextDelay = Infinity;
+  const now = Date.now();
+  const dueKeys = [];
+  keys.forEach(key => {
+    const pge = getPendingGameEndForContest(key);
+    if(!pge || pge.committed) return;
+    const commitAt = Number(pge.commitAt || 0);
+    if(commitAt <= now) dueKeys.push(key);
+    else nextDelay = Math.min(nextDelay, commitAt - now);
+  });
+  if(dueKeys.length){
+    dueKeys.forEach(key => commitPendingGameEnd(key));
+    schedulePendingGameEndCommits();
+    return;
+  }
+  if(Number.isFinite(nextDelay)){
+    pendingGameEndTimer = setTimeout(() => {
+      pendingGameEndTimer = null;
+      schedulePendingGameEndCommits();
+    }, Math.max(0, nextDelay));
+  }
 }
 
 async function syncPendingGames(){
@@ -1147,6 +1272,7 @@ async function syncPendingGames(){
 }
 
 async function syncPendingGamesOnce(){
+  if(navigator.onLine === false) return;
   const activeContest = getContestKey(S.names);
   const config=getBackupConfig(activeContest);
   const url=getBackupUrl(activeContest);
@@ -1211,6 +1337,7 @@ async function loadCloudGamesForContest(names = S.names, operation='download clo
 }
 
 async function syncContestFromCloud(names){
+  if(navigator.onLine === false) return;
   const contestNames = [...names];
   const contestKey = getContestKey(contestNames);
   const config=getBackupConfig(contestKey);
@@ -1291,9 +1418,9 @@ async function syncActiveContest(){
 }
 
 function scheduleStartupCloudWork(){
-  if(!S.backupEnabled) return;
+  if(!S.backupEnabled || navigator.onLine === false) return;
   requestAnimationFrame(()=>setTimeout(()=>{
-    if(!S.backupEnabled) return;
+    if(!S.backupEnabled || navigator.onLine === false) return;
     if(startupVersionCheck) fetchScriptVersion();
     syncActiveContest();
   },0));
@@ -1352,8 +1479,6 @@ function load(){
       S.qwirkle=false;
       S.qwirkleActivePlayer=-1;
       S.qwirkleAwaitSecondDigit=false;
-      S.qwirkleArmedByZero=false;
-      S.deletableFinalScoreId=null;
       S.gameOver=false;
       S.phase='start';
       S.firstPlayer=-1;
@@ -1377,6 +1502,7 @@ function load(){
     S.optionsDataDirty=false;
     S.cloudSheetName='';
     S.cloudScorekeeper='';
+    S.cloudSyncWarnedContest='';
     S.clearConfirm=null;
     S.status='';
     S.statusUntil=0;
@@ -1441,8 +1567,6 @@ function load(){
     if(typeof S.qwirkle === 'undefined') S.qwirkle = false;
     if(typeof S.qwirkleActivePlayer === 'undefined') S.qwirkleActivePlayer = -1;
     if(typeof S.qwirkleAwaitSecondDigit === 'undefined') S.qwirkleAwaitSecondDigit = false;
-    if(typeof S.qwirkleArmedByZero === 'undefined') S.qwirkleArmedByZero = false;
-    if(typeof S.deletableFinalScoreId === 'undefined') S.deletableFinalScoreId = null;
     if(typeof S.optionsTab === 'undefined') S.optionsTab = 'players';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
@@ -1454,6 +1578,7 @@ function load(){
     if(typeof S.statsYear === 'undefined') S.statsYear = 'all';
     if(typeof S.statsYearError === 'undefined') S.statsYearError = '';
     if(typeof S.nextScoreRowId === 'undefined') S.nextScoreRowId = 1;
+    if(typeof S.pendingGameEnd === 'undefined') S.pendingGameEnd = null;
     if(typeof S.showFirstPlayer === 'undefined') S.showFirstPlayer = false;
     if(typeof d.starterSelection === 'undefined') S.starterSelection = S.phase === 'start';
     S.display='';S.editingIdx=-1;
@@ -1533,13 +1658,12 @@ function updateContest() {
     starterSelection: S.starterSelection,
     highestDoublePlayer: S.highestDoublePlayer,
     lastGameEndStatus: S.lastGameEndStatus,
+    pendingGameEnd: S.pendingGameEnd ? { ...S.pendingGameEnd } : null,
     theme: S.theme,
     alternate: S.alternate,
     qwirkle: S.qwirkle,
     qwirkleActivePlayer: S.qwirkleActivePlayer,
-    qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit,
-    qwirkleArmedByZero: S.qwirkleArmedByZero,
-    deletableFinalScoreId: S.deletableFinalScoreId,
+    qwirkleAwaitSecondDigit: S.qwirkleAwaitSecondDigit
   };
 }
 
@@ -1564,13 +1688,12 @@ function createEmptyContest(names) {
     starterSelection:true,
     highestDoublePlayer:-1,
     lastGameEndStatus:'',
+    pendingGameEnd:null,
     theme:S.theme || 'system',
     alternate:true,
     qwirkle:false,
     qwirkleActivePlayer:-1,
-    qwirkleAwaitSecondDigit:false,
-    qwirkleArmedByZero:false,
-    deletableFinalScoreId:null,
+    qwirkleAwaitSecondDigit:false
   };
 }
 
@@ -1623,10 +1746,6 @@ function clearStatus(){
 function beginClearConfirmation(){
   const contest = getContestKey(S.names);
   if (!contest) return;
-  if(contest===getContestKey(['Host','Guest'])){
-    setStatus('Host vs Guest cannot be erased.',0,'error');
-    return;
-  }
   S.optionsDataMode='erase-confirm';
   S.optionsDataText='';
   S.status='';
@@ -1649,43 +1768,55 @@ async function performClearScores(){
   const confirm = S.clearConfirm || { contest: getContestKey(S.names), names: [...S.names] };
   const contest = confirm.contest || getContestKey(confirm.names || S.names);
   S.clearConfirm = null;
-  if(contest===getContestKey(['Host','Guest'])){
-    setStatus('Host vs Guest cannot be erased.',0,'error');
-    return;
-  }
   if (!contest) {
     save();
     render();
     return;
   }
-  const backupEnabled=Boolean(getBackupConfig(contest).enabled);
+  const isDefaultContest = contest === getContestKey(['Host','Guest']);
+  const backupEnabled = Boolean(getBackupConfig(contest).enabled);
   localStorage.setItem(CLEAR_EPOCH_PREFIX + contest, String(getClearEpoch(contest) + 1));
   writePendingGames(readPendingGames().filter(game => game.contest !== contest));
   localStorage.removeItem(CLOUD_SYNC_PREFIX + contest);
   localStorage.removeItem(CLOUD_RECENT_PREFIX + contest);
-  const backupConfigs=readBackupConfigs();
+  const backupConfigs = readBackupConfigs();
   delete backupConfigs[contest];
-  localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(backupConfigs));
-  const removedIndex=Math.max(0,Object.keys(S.contests).indexOf(contest));
+  localStorage.setItem(BACKUP_CONFIG_KEY, JSON.stringify(backupConfigs));
+
+  if (isDefaultContest) {
+    S.contests[contest] = createEmptyContest(['Host','Guest']);
+    S.showNewContestInputs = false;
+    S.optionsDataMode = 'empty';
+    S.optionsDataText = '';
+    switchContest(['Host','Guest'], true);
+    save();
+    render();
+    setStatus(backupEnabled
+      ? 'Local scores erased. The server copy remains; use Cloud to restore it.'
+      : 'Local scores erased.', 0, 'status');
+    return;
+  }
+
+  const removedIndex = Math.max(0, Object.keys(S.contests).indexOf(contest));
   delete S.contests[contest];
-  const defaultContest=getContestKey(['Host','Guest']);
-  if(!S.contests[defaultContest]) S.contests[defaultContest]=createEmptyContest(['Host','Guest']);
-  const contestKeys=Object.keys(S.contests);
-  const nextIndex=Math.min(removedIndex,contestKeys.length-1);
-  const nextNames=S.contests[contestKeys[nextIndex]].names;
-  S.showNewContestInputs=false;
-  S.optionsDataMode='empty';
-  S.optionsDataText='';
-  switchContest(nextNames,true);
+  const defaultContest = getContestKey(['Host','Guest']);
+  if(!S.contests[defaultContest]) S.contests[defaultContest] = createEmptyContest(['Host','Guest']);
+  const contestKeys = Object.keys(S.contests);
+  const nextIndex = Math.min(removedIndex, contestKeys.length - 1);
+  const nextNames = S.contests[contestKeys[nextIndex]].names;
+  S.showNewContestInputs = false;
+  S.optionsDataMode = 'empty';
+  S.optionsDataText = '';
+  switchContest(nextNames, true);
   save();
   render();
   setStatus(backupEnabled
     ? 'Local contest erased. The server copy remains; use Cloud to restore it.'
-    : 'Local contest erased.',0,'status');
+    : 'Local contest erased.', 0, 'status');
 }
 
 function clearScoreHistoryIfNoScores(){
-  if(S.scores[0]===0 && S.scores[1]===0){
+  if(S.scores[0]===0 && S.scores[1]===0 && !S.pendingGameEnd && !S.records.some(r=>r.type==='gameover')){
     S.records=[];
   }
 }
@@ -1775,9 +1906,9 @@ function commitQwirkleScore(playerIdx, pts){
   if(!S.scoreHistory.some(entry=>entry.id===rowId)){
     addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[playerIdx],time:timeStr});
   }
+  lockPendingGameEndOnNewScore();
   S.display='';
   S.qwirkleAwaitSecondDigit=false;
-  S.qwirkleArmedByZero=false;
   S.qwirkleActivePlayer=playerIdx===0?1:0;
 }
 
@@ -1851,7 +1982,7 @@ function showHelp(){
     S.helpMessage = `Erase removes local scores for this contest. The server copy remains and can be restored with Download.`;
   } else if (S.tab === 2) {
     S.helpMessage = {
-      players:'Select a contest, add players with +, or remove a local contest with −. Host vs Guest cannot be removed.',
+      players:'Select a contest, add players with +, or remove a local contest with −.',
       cloud:'Enter a backup ID and optional scorekeeper, then enable Cloud to link and sync this contest. The scorekeeper defaults to player one; its setting is stored locally. Keep the backup ID secret.',
       options:'Set dark mode, first-player guidance, Qwirkle mode, and the score needed to win.',
       data:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
@@ -1872,7 +2003,6 @@ function resetForNewGame(){
   S.lastAdded=['',''];S.showFirstPlayer=false;S.editingIdx=-1;
   S.status='';S.statusUntil=0;S.gameEndMessage='';S.lastGameEndStatus='';S.highestDoublePlayer=-1;S.tab=0;
   S.qwirkleAwaitSecondDigit=false;
-  S.qwirkleArmedByZero=false;
   S.qwirkleActivePlayer=S.qwirkle ? 0 : -1;
   save();render();
 }
@@ -1884,49 +2014,56 @@ function pressKey(v){
       S.gameOver=false;
       S.scores=[0,0];
       S.handScores=[0,0];
-      S.records=[];
       S.display='';
       S.qwirkleAwaitSecondDigit=false;
-      S.qwirkleArmedByZero=false;
       S.lastAdded=['',''];
     }
     if(S.phase==='start') S.phase='play';
     if(S.qwirkleActivePlayer<0) S.qwirkleActivePlayer=0;
     const activePlayer=S.qwirkleActivePlayer;
 
+    // 0 twice switches player; 0 once arms 2-digit score entry (e.g. 0 -> 1 -> 1 = 11)
     if(v==='0'){
-      if(S.qwirkleAwaitSecondDigit && S.display===''){
+      if(S.qwirkleAwaitSecondDigit && S.display.length===0){
         S.qwirkleActivePlayer=activePlayer===0?1:0;
         S.qwirkleAwaitSecondDigit=false;
-        S.qwirkleArmedByZero=false;
-        save();render();
-        return;
-      }
-      if(S.qwirkleAwaitSecondDigit && S.display.length===1){
-        commitQwirkleScore(activePlayer,parseInt(S.display+'0',10));
         S.display='';
+        updatePendingScoreEntry();
         save();render();
         return;
       }
-      S.qwirkleAwaitSecondDigit=true;
-      S.qwirkleArmedByZero=true;
-      S.display='';
-      save();render();
-      return;
+      if(!S.qwirkleAwaitSecondDigit){
+        S.qwirkleAwaitSecondDigit=true;
+        S.display='';
+        updatePendingScoreEntry();
+        save();render();
+        return;
+      }
     }
 
     if(S.qwirkleAwaitSecondDigit){
       if(S.display.length===0){
         S.display=v;
+        updatePendingScoreEntry();
         save();render();
         return;
       }
-      commitQwirkleScore(activePlayer,parseInt(S.display+v,10));
-      S.display='';
+      const combined=parseInt(S.display+v,10);
+      if(combined>0){
+        commitQwirkleScore(activePlayer,combined);
+      }else{
+        S.display='';
+        S.qwirkleAwaitSecondDigit=false;
+        updatePendingScoreEntry();
+      }
       save();render();
       return;
     }
-    commitQwirkleScore(activePlayer,parseInt(v,10));
+
+    const pts=parseInt(v,10);
+    if(pts>0){
+      commitQwirkleScore(activePlayer,pts);
+    }
     save();render();
     return;
   }
@@ -1985,13 +2122,11 @@ function doubleTapPlayer(i){
     S.gameOver=false;
     S.scores=[0,0];
     S.handScores=[0,0];
-    S.records=[];
     S.lastAdded=['',''];
   }
   if(S.phase==='start') S.phase='play';
   S.qwirkleActivePlayer=i;
   S.qwirkleAwaitSecondDigit=true;
-  S.qwirkleArmedByZero=false;
   S.qwirkleLastTapPlayer=-1;
   S.qwirkleLastTapTime=0;
   if(S.display) updatePendingScoreEntry();
@@ -2007,7 +2142,6 @@ function tapPlayer(i,event){
       S.gameOver=false;
       S.scores=[0,0];
       S.handScores=[0,0];
-      S.records=[];
       S.display='';
       S.qwirkleActivePlayer=i;
       S.qwirkleAwaitSecondDigit=false;
@@ -2078,6 +2212,7 @@ function tapPlayer(i,event){
       const record={id:rowId,who:i,pts,time:ts(),type:'score',hand:1,totalAfter:[S.scores[0],S.scores[1]]};
       S.records.push(record);
       addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:record.time});
+      lockPendingGameEndOnNewScore();
       if(S.scores[i]>=S.target)S.pendingWin=true;
     }
     S.display='';S.phase='play';
@@ -2103,6 +2238,7 @@ function tapPlayer(i,event){
   if(!S.scoreHistory.some(entry=>entry.id===rowId)){
     addScoreHistoryEntry({id:rowId,kind:'score',points:pts,playerName:S.names[i],time:record.time});
   }
+  lockPendingGameEndOnNewScore();
   if(S.scores[i]>=S.target)S.pendingWin=true;
   S.display='';
   save();render();
@@ -2115,23 +2251,58 @@ function callDomino(event){
       S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==S.pendingScoreEntryId);
       S.pendingScoreEntryId=null;
     }
+    const contestKey = getContestKey(S.names);
+    if(S.pendingGameEnd) commitPendingGameEnd(contestKey, { skipRender: true, skipSave: true });
     S.display='';
     S.pendingWin=false;
     const now=new Date();
     const finalScores=[S.scores[0],S.scores[1]];
+    const finalHandScores=[S.handScores[0],S.handScores[1]];
     const winner=finalScores[0]===finalScores[1]?-1:(finalScores[0]>finalScores[1]?0:1);
     const finishedGameKey=formatIsoDate(now);
+    const finalScoreEntry=[...S.scoreHistory].reverse().find(item=>item.kind==='score' && !item.pending && S.records.some(r=>r.id===item.id && r.type==='score')) || null;
+    const gameEndRecord = {
+      id: S.nextScoreRowId++,
+      who: -1, pts: 0, time: ts(), type: 'gameover',
+      finalScores, winnerIdx: winner, winnerName: winner < 0 ? '' : S.names[winner],
+      qwirkle: true
+    };
+    S.records.push(gameEndRecord);
     S.pastGames.unshift({
       time:ds(now),date:finishedGameKey,names:[S.names[0],S.names[1]],
-      scores:finalScores,winnerIdx:winner,
+      scores:[...finalScores],winnerIdx:winner,
       scorekeeper:S.scorekeeperName.trim()||S.names[0]
     });
-    queueFinishedGame(now);
-    const lastLiveScore=[...S.records].reverse().find(record=>record.type==='score');
-    S.deletableFinalScoreId=lastLiveScore ? lastLiveScore.id : null;
-    S.lastGameRecentScores=S.records.filter(record=>record.type==='score').slice(-4).map(record=>({...record}));
-    ensureGameHistoryEntries(S.pastGames,S.names);
-    S.shouldScrollHistory=true;
+    S.pendingGameEnd = {
+      contest: contestKey,
+      gameKey: finishedGameKey,
+      date: finishedGameKey,
+      time: ds(now),
+      names: [...S.names],
+      scores: [...finalScores],
+      scorekeeper: S.scorekeeperName.trim() || S.names[0],
+      gameEndRecordId: gameEndRecord.id,
+      finalScoreRecordId: finalScoreEntry ? finalScoreEntry.id : null,
+      createdAt: now.getTime(),
+      commitAt: now.getTime() + GAME_END_COMMIT_DELAY_MS,
+      committed: false,
+      locked: false,
+      qwirkle: true,
+      preGameHandScores: finalHandScores,
+      preGameHandNum: S.handNum,
+      preGameFirstPlayer: S.firstPlayer,
+      preGameHandFirstPlayer: S.handFirstPlayer,
+      preGameShowFirstPlayer: S.showFirstPlayer
+    };
+    addScoreHistoryEntry({
+      id:gameEndRecord.id,
+      kind:'game',
+      gameKey:finishedGameKey,
+      scores:[...finalScores],
+      label:winner<0?'tied game':`${S.names[winner]} game`,
+      qwirkle:true
+    });
+    S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
     S.handScores=[0,0];
     S.scores=[0,0];
     S.gameOver=true;
@@ -2142,7 +2313,9 @@ function callDomino(event){
     S.qwirkleActivePlayer=0;
     S.status='';
     S.statusUntil=0;
+    S.shouldScrollHistory=true;
     save();render();
+    schedulePendingGameEndCommits();
     return;
   }
   if(S.phase==='start'){
@@ -2168,7 +2341,6 @@ function callDomino(event){
   const gameEnds = S.pendingWin && S.scores[0] !== S.scores[1];
   const handTotals = [S.handScores[0], S.handScores[1]];
   
-  // Record the domino call
   const dominoRecord={
     id: S.nextScoreRowId++,
     who: -1, pts: 0, time: ts(), type: 'domino', hand: S.handNum,
@@ -2188,36 +2360,59 @@ function callDomino(event){
   
   if (gameEnds) {
     S.pendingWin = false;
-    const lastLiveScore=[...S.records].reverse().find(record=>record.type==='score');
-    S.deletableFinalScoreId=lastLiveScore ? lastLiveScore.id : null;
     
     if (S.scores[0] !== S.scores[1]) {
+      const contestKey = getContestKey(S.names);
+      if(S.pendingGameEnd) commitPendingGameEnd(contestKey, { skipRender: true, skipSave: true });
       const gameWinner = S.scores[0] > S.scores[1] ? 0 : 1;
       const now = new Date();
       const finishedGameKey=formatIsoDate(now);
+      const finalScores=[S.scores[0], S.scores[1]];
+      const finalScoreEntry=[...S.scoreHistory].reverse().find(item=>item.kind==='score' && !item.pending && S.records.some(r=>r.id===item.id && r.type==='score')) || null;
       const gameoverRecord={
         id:S.nextScoreRowId++,
         who:-1,pts:0,time:ts(),type:'gameover',
-        finalScores: [S.scores[0], S.scores[1]], winnerIdx: gameWinner, winnerName: S.names[gameWinner]
+        finalScores:[...finalScores], winnerIdx: gameWinner, winnerName: S.names[gameWinner]
       };
       S.records.push(gameoverRecord);
       addScoreHistoryEntry({
         id:gameoverRecord.id,
         kind:'game',
         gameKey:finishedGameKey,
-        scores:[S.scores[0],S.scores[1]],
+        scores:[...finalScores],
         label:`${S.names[gameWinner]} game`
       });
       S.pastGames.unshift({
-        time: ds(now), date: formatIsoDate(now), names: [S.names[0], S.names[1]],
-        scores: [S.scores[0], S.scores[1]], winnerIdx: gameWinner,
+        time: ds(now), date: finishedGameKey, names: [S.names[0], S.names[1]],
+        scores: [...finalScores], winnerIdx: gameWinner,
         scorekeeper:S.scorekeeperName.trim() || S.names[0]
       });
-      queueFinishedGame(now);
+      S.pendingGameEnd = {
+        contest: contestKey,
+        gameKey: finishedGameKey,
+        date: finishedGameKey,
+        time: ds(now),
+        names: [...S.names],
+        scores: [...finalScores],
+        scorekeeper: S.scorekeeperName.trim() || S.names[0],
+        gameEndRecordId: gameoverRecord.id,
+        finalScoreRecordId: finalScoreEntry ? finalScoreEntry.id : null,
+        dominoRecordId: dominoRecord.id,
+        createdAt: now.getTime(),
+        commitAt: now.getTime() + GAME_END_COMMIT_DELAY_MS,
+        committed: false,
+        locked: false,
+        qwirkle: false,
+        preGameHandScores: [...handTotals],
+        preGameHandNum: S.handNum,
+        preGameFirstPlayer: S.firstPlayer,
+        preGameHandFirstPlayer: S.handFirstPlayer,
+        preGameShowFirstPlayer: S.showFirstPlayer
+      };
       S.gameOver = true;
       S.phase = 'end';
       S.showFirstPlayer = false;
-      END_SCORE_HOLD = [S.scores[0], S.scores[1]];
+      END_SCORE_HOLD = [...finalScores];
       S.scores = [0, 0];
     } else {
       const gameoverRecord={
@@ -2231,10 +2426,10 @@ function callDomino(event){
       S.phase = 'end';
       S.showFirstPlayer = false;
     }
+    S.shouldScrollHistory = true;
   }
 
   if (!gameEnds) {
-    // Next hand always alternates starter, regardless of who scored
     const nextStarter = S.handFirstPlayer === 0 ? 1 : 0;
     S.handFirstPlayer = nextStarter;
     S.firstPlayer = nextStarter;
@@ -2255,11 +2450,38 @@ function callDomino(event){
   S.helpTab=-1;
   save();
   render();
+  if(S.pendingGameEnd) schedulePendingGameEndCommits();
+}
+
+function getGameEndAgeInScores(entry){
+  const idx = (S.scoreHistory || []).findIndex(item => item.id === entry.id);
+  if(idx === -1) return Infinity;
+  const after = S.scoreHistory.slice(idx + 1);
+  return after.filter(item => item.kind === 'score' && !item.pending).length;
+}
+
+function isScoreDeletable(entry){
+  if(!entry || entry.kind !== 'score' || entry.pending) return false;
+  const record = S.records.find(current => current.id === entry.id && current.type === 'score');
+  if(!record) return false;
+  const gameEntries = (S.scoreHistory || []).filter(item => item.kind === 'game');
+  if(!gameEntries.length) return true;
+  const latestGame = gameEntries[gameEntries.length - 1];
+  const latestGameIdx = S.scoreHistory.findIndex(item => item.id === latestGame.id);
+  const entryIdx = S.scoreHistory.findIndex(item => item.id === entry.id);
+  if(entryIdx > latestGameIdx) return true;
+  const pge = S.pendingGameEnd;
+  if(!pge || pge.committed || pge.locked) return false;
+  if(pge.gameEndRecordId !== latestGame.id) return false;
+  if(pge.finalScoreRecordId !== entry.id) return false;
+  if(Date.now() >= Number(pge.commitAt || 0)) return false;
+  return getGameEndAgeInScores(latestGame) < 1;
 }
 
 function recalcTotals(){
   const running=[0,0];
   const handRunning=[0,0];
+  let pendingGameFinalScores=null;
   for(const rec of S.records){
     if(rec.type==='score'){
       running[rec.who]+=rec.pts;
@@ -2274,74 +2496,87 @@ function recalcTotals(){
       if(historyEntry){
         historyEntry.scores=[...handRunning];
         const winner=handRunning[0]===handRunning[1]?-1:(handRunning[0]>handRunning[1]?0:1);
-        historyEntry.label=winner<0?'tied':`${S.names[winner]} takes hand`;
+        historyEntry.label=winner<0?'tied hand':`${S.names[winner]} hand`;
       }
       handRunning[0]=0;
       handRunning[1]=0;
-      if(rec.gameEnds){running[0]=0;running[1]=0;}
+      if(rec.gameEnds){
+        pendingGameFinalScores=[running[0],running[1]];
+        running[0]=0;running[1]=0;
+      }
     } else if(rec.type==='gameover'){
-      rec.finalScores=[running[0],running[1]];
+      const finalScores=pendingGameFinalScores || [running[0],running[1]];
+      pendingGameFinalScores=null;
+      rec.finalScores=[...finalScores];
       const historyEntry=S.scoreHistory.find(entry=>entry.id===rec.id);
-      if(historyEntry) historyEntry.scores=[...running];
+      if(historyEntry) historyEntry.scores=[...finalScores];
       running[0]=0;running[1]=0;
+      handRunning[0]=0;handRunning[1]=0;
     }
   }
   S.scores=[running[0],running[1]];
   S.handScores=[...handRunning];
-  S.pendingWin=S.scores[0]>=S.target||S.scores[1]>=S.target;
+  S.pendingWin=!S.qwirkle && (S.scores[0]>=S.target||S.scores[1]>=S.target);
 }
 
 function deleteRecord(id){
   const idx = S.records.findIndex(record => record.id === id);
-  if(idx === -1 && id!==S.deletableFinalScoreId) return;
-  const cascade=id===S.deletableFinalScoreId;
-  let markerIndex=-1;
-  if(cascade){
-    for(let i=S.scoreHistory.length-1;i>=0;i--){
-      if(S.scoreHistory[i].id===id){markerIndex=i;break;}
-    }
-  }
-  const removedIds=cascade && idx>=0
-    ? new Set(S.records.slice(idx).map(record=>record.id))
-    : new Set([id]);
-  if(cascade && idx>=0){
+  if(idx === -1) return;
+  const pge = S.pendingGameEnd;
+  const isFinalScoreUndo = Boolean(
+    pge && !pge.committed && !pge.locked &&
+    pge.finalScoreRecordId === id &&
+    Date.now() < Number(pge.commitAt || 0)
+  );
+  if(isFinalScoreUndo){
+    const deletedRec = S.records[idx];
+    const deletedWho = deletedRec ? deletedRec.who : -1;
+    const histIdx = S.scoreHistory.findIndex(entry => entry.id === id);
     S.records.splice(idx);
-  }else if(idx>=0){
-    S.records.splice(idx,1);
-  }
-  if(cascade && idx===-1){
-    S.records=[];
-  }
-  if(cascade && idx===-1){
-    S.scoreHistory=markerIndex>=0 ? S.scoreHistory.slice(0,markerIndex) : S.scoreHistory;
-  }else{
-    S.scoreHistory=S.scoreHistory.filter(entry=>!removedIds.has(entry.id));
-  }
-  if(cascade){
-    if(idx===-1){
-      if(S.pastGames.length) S.pastGames.shift();
-    }else if(S.pastGames.length){
-      S.pastGames.shift();
+    if(histIdx !== -1) S.scoreHistory.splice(histIdx);
+    else S.scoreHistory = S.scoreHistory.filter(entry => entry.id !== id);
+    const pastIdx = (S.pastGames || []).findIndex(g => gameKey(g) === pge.gameKey);
+    if(pastIdx !== -1) S.pastGames.splice(pastIdx, 1);
+    S.pendingGameEnd = null;
+    S.pendingScoreEntryId = null;
+    S.display = '';
+    S.lastAdded = ['', ''];
+    S.gameOver = false;
+    S.phase = 'play';
+    END_SCORE_HOLD = null;
+    S.gameEndMessage = '';
+    S.lastGameEndStatus = '';
+    S.status = '';
+    S.statusUntil = 0;
+    recalcTotals();
+    if(pge.qwirkle){
+      S.pendingWin = false;
+      S.qwirkleAwaitSecondDigit = false;
+      if(deletedWho === 0 || deletedWho === 1) S.qwirkleActivePlayer = deletedWho;
+    }else{
+      if(typeof pge.preGameHandNum === 'number') S.handNum = pge.preGameHandNum;
+      if(typeof pge.preGameFirstPlayer === 'number') S.firstPlayer = pge.preGameFirstPlayer;
+      if(typeof pge.preGameHandFirstPlayer === 'number') S.handFirstPlayer = pge.preGameHandFirstPlayer;
+      S.showFirstPlayer = Boolean(pge.preGameShowFirstPlayer);
     }
+    schedulePendingGameEndCommits();
+    save();render();
+    return;
   }
-  if(cascade){
-    S.deletableFinalScoreId=null;
-  }
-  if(cascade && S.qwirkle){
-    if(S.pastGames.length) S.pastGames.shift();
-    let gameIndex=-1;
-    for(let i=S.scoreHistory.length-1;i>=0;i--){
-      if(S.scoreHistory[i].kind==='game'){gameIndex=i;break;}
-    }
-    if(gameIndex>=0) S.scoreHistory.splice(gameIndex,1);
-  }
-  recalcTotals();S.gameOver=false;S.pendingWin=false;
+  const historyEntry = S.scoreHistory.find(entry => String(entry.id) === String(id));
+  if(!isScoreDeletable(historyEntry)) return;
+  S.records.splice(idx,1);
+  S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==id);
+  recalcTotals();
   save();render();
 }
 
 function deleteScore(id){
+  const historyEntry = S.scoreHistory.find(entry => String(entry.id) === String(id));
+  if(!historyEntry || historyEntry.kind === 'game') return;
+  if(!isScoreDeletable(historyEntry)) return;
   const idx = S.records.findIndex(r => r.id === id);
-  if (idx === -1 && id!==S.deletableFinalScoreId) return;
+  if (idx === -1) return;
   const row = document.querySelector(`.hist-mini-row[data-history-id="${id}"]`);
   if (row) {
     row.classList.add('removing');
@@ -2370,24 +2605,14 @@ function patchMiniHistory(historyEntries) {
     row.className='hist-mini-row';
     row.dataset.historyId=String(entry.id);
     if(entry.kind==='score'){
-      const record=S.records.find(current=>current.id===entry.id && current.type==='score');
-      if(record){
-        const isDeletableFinal=entry.id===S.deletableFinalScoreId;
-        if(isDeletableFinal || S.phase==='play'||S.phase==='start'){
-          const button=document.createElement('button');
-          button.type='button';
-          button.className='hist-mini-x';
-          button.textContent='×';
-          button.setAttribute('aria-label','Delete score');
-          button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
-          row.appendChild(button);
-        }else{
-          const old=document.createElement('span');
-          old.className='hist-mini-old';
-          old.textContent='-';
-          old.setAttribute('aria-label','Cannot delete earlier score');
-          row.appendChild(old);
-        }
+      if(isScoreDeletable(entry)){
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='hist-mini-x';
+        button.textContent='×';
+        button.setAttribute('aria-label','Delete score');
+        button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
+        row.appendChild(button);
       }else if(entry.pending){
         const blank=document.createElement('span');
         blank.className='hist-mini-old';
@@ -2395,21 +2620,11 @@ function patchMiniHistory(historyEntries) {
         blank.setAttribute('aria-label','Score awaiting player');
         row.appendChild(blank);
       }else{
-        if(entry.id===S.deletableFinalScoreId){
-          const button=document.createElement('button');
-          button.type='button';
-          button.className='hist-mini-x';
-          button.textContent='×';
-          button.setAttribute('aria-label','Delete final score');
-          button.onclick=event=>{event.stopPropagation();deleteScore(entry.id);};
-          row.appendChild(button);
-        }else{
         const old=document.createElement('span');
         old.className='hist-mini-old';
         old.textContent='-';
         old.setAttribute('aria-label','Previous game score');
         row.appendChild(old);
-        }
       }
       const points=document.createElement('span');
       points.className='hist-mini-pts';
@@ -2509,6 +2724,7 @@ function selectExportData(){
 }
 
 async function appendContestDataToCloud(games, names, expectedEpoch) {
+  if(navigator.onLine === false) return {ok:false,conflicts:0};
   const contest = getContestKey(names);
   const config=getBackupConfig(contest);
   const url = getBackupUrl(contest);
@@ -2768,13 +2984,12 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.starterSelection = typeof c.starterSelection === 'boolean' ? c.starterSelection : c.phase === 'start';
     S.highestDoublePlayer = c.highestDoublePlayer;
     S.lastGameEndStatus = c.lastGameEndStatus || '';
+    S.pendingGameEnd = c.pendingGameEnd ? { ...c.pendingGameEnd } : null;
     S.theme = c.theme || 'system';
     S.alternate = typeof c.alternate === 'boolean' ? c.alternate : true;
     S.qwirkle = typeof c.qwirkle === 'boolean' ? c.qwirkle : false;
     S.qwirkleActivePlayer = typeof c.qwirkleActivePlayer === 'number' ? c.qwirkleActivePlayer : -1;
     S.qwirkleAwaitSecondDigit = typeof c.qwirkleAwaitSecondDigit === 'boolean' ? c.qwirkleAwaitSecondDigit : false;
-    S.qwirkleArmedByZero = typeof c.qwirkleArmedByZero === 'boolean' ? c.qwirkleArmedByZero : false;
-    S.deletableFinalScoreId = c.deletableFinalScoreId || null;
   } else {
     S.scores = [0, 0];
     S.handScores = [0, 0];
@@ -2793,12 +3008,11 @@ function switchContest(newNames, skipCurrentUpdate = false) {
     S.starterSelection = true;
     S.highestDoublePlayer = -1;
     S.lastGameEndStatus = '';
+    S.pendingGameEnd = null;
     S.alternate = true;
     S.qwirkle = false;
     S.qwirkleActivePlayer = -1;
     S.qwirkleAwaitSecondDigit = false;
-    S.qwirkleArmedByZero = false;
-    S.deletableFinalScoreId = null;
   }
   S.names = [...newNames];
   S.statsYear = 'all';
@@ -2813,6 +3027,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
   S.optionsDataMode='empty';
   S.optionsDataText='';
   S.optionsDataDirty=false;
+  S.cloudSyncWarnedContest='';
   const backupConfig=getBackupConfig(key);
   S.cloudSheetName=backupConfig.sheetName;
   S.cloudScorekeeper=backupConfig.scorekeeper;
@@ -2823,6 +3038,7 @@ function switchContest(newNames, skipCurrentUpdate = false) {
   applyTheme();
   save();
   render();
+  schedulePendingGameEndCommits();
   if(S.backupEnabled && !startupLoading) syncActiveContest();
 }
 
@@ -2863,13 +3079,11 @@ function toggleQwirkle(enabled){
     S.pendingWin=false;
     S.qwirkleActivePlayer=S.firstPlayer>=0 ? S.firstPlayer : 0;
     S.qwirkleAwaitSecondDigit=false;
-    S.qwirkleArmedByZero=false;
     S.display='';
   }else{
     S.target=50;
     S.qwirkleActivePlayer=-1;
     S.qwirkleAwaitSecondDigit=false;
-    S.qwirkleArmedByZero=false;
   }
   save();
   render();
@@ -3028,14 +3242,12 @@ function render(){
       ? S.qwirkleActivePlayer>=0
       : (S.alternate && (S.phase === 'start' || waitingForHighDouble()));
 
-    // 1. Display bar
     const displayEl = document.getElementById('display-bar');
     if (displayEl) {
       displayEl.textContent = S.display || '0';
       displayEl.className = 'display-bar hidden-entry';
     }
 
-    // 2. Keypad
     const keypadKeys = appEl.querySelectorAll('.keypad .key');
     keypadKeys.forEach(k => {
       if (k.classList.contains('domino-key')) {
@@ -3048,7 +3260,6 @@ function render(){
       }
     });
 
-    // 3. Scoreboard Cards
     const scards = appEl.querySelectorAll('.scoreboard .scard');
     [0, 1].forEach(i => {
       const sc = scards[i];
@@ -3067,7 +3278,6 @@ function render(){
       }
     });
 
-    // 4. Status Bar
     const statusBar = appEl.querySelector('.status-bar');
     const statusTextEl = appEl.querySelector('.status-bar .status-text');
     const statusIconEl = appEl.querySelector('.status-bar .status-icon');
@@ -3091,7 +3301,6 @@ function render(){
       }
     }
 
-    // 5. Tabbar
     const tabbarEl = appEl.querySelector('.tabbar');
     if (tabbarEl) tabbarEl.innerHTML = tabbar;
     return;
@@ -3188,8 +3397,6 @@ function render(){
       [totals[0], totals[1]]
     ];
 
-    const box2Titles = ['CUMULATIVE GAMES WON', 'CUMULATIVE POINTS'];
-
     const cumulativeWinsHost = [];
     const cumulativeWinsGuest = [];
     const cumulativePointsHost = [];
@@ -3231,7 +3438,6 @@ function render(){
       return `M ${mapped.map(point => `${point.x} ${point.y}`).join(' L ')}`;
     };
 
-    // Prepare single-line lead series for games or points (host minus guest)
     const gameLeads = cumulativeWinsHost.map((v,i)=> v - (cumulativeWinsGuest[i]||0));
     const pointLeads = cumulativePointsHost.map((v,i)=> v - (cumulativePointsGuest[i]||0));
     const leadSeries = S.statsBox2 === 0 ? gameLeads : pointLeads;
@@ -3324,7 +3530,6 @@ function render(){
     }).join('');
     const dataMode = S.optionsDataMode || 'empty';
     const optionsTab = S.optionsTab || 'players';
-    const defaultContest = currentKey===getContestKey(['Host','Guest']);
     const contestTitle = S.names[0] && S.names[1]
       ? `${escapeHTML(S.names[0])}<span class="vs-label">vs</span>${escapeHTML(S.names[1])}`
       : 'Select a contest';
@@ -3340,7 +3545,7 @@ function render(){
           <div class="contest-list" aria-label="Contests">${contestOptions}</div>
           <div class="contest-buttons">
             <button type="button" class="action-btn" aria-label="Add contest" onclick="beginPlayerEntry()">+</button>
-            <button type="button" class="action-btn danger" aria-label="Remove contest" onclick="clearScores()" ${defaultContest || !currentKey?'disabled':''}>-</button>
+            <button type="button" class="action-btn danger" aria-label="Remove contest" onclick="clearScores()" ${!currentKey?'disabled':''}>-</button>
           </div>
         </div>
         ${dataMode==='new-contest' ? `
@@ -3391,7 +3596,6 @@ function render(){
   }
 
   const showStatusBarBottom = S.tab !== 0 && S.tab !== 1;
-  const clearConfirm = S.tab === 2 && S.clearConfirm;
   const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="${statusIconClass}">${statusIcon}</div></div>`;
   appEl.innerHTML = `<div class="tab-content">${content}${statusHtml}</div><div class="tabbar">${tabbar}</div>`;
   const scoresHistory = appEl.querySelector('.stats-scores-history');
@@ -3418,6 +3622,7 @@ function render(){
 }
 
 load();
+flushAllPendingGameEnds();
 startupLoading=false;
 document.addEventListener('keydown', event => {
   const target = event.target;
@@ -3452,12 +3657,10 @@ document.addEventListener('click', event => {
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    // updateViaCache:'none' stops Safari from serving a stale sw.js from HTTP cache during update checks.
     navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(reg => {
       return reg.update();
     }).catch(() => {});
   });
-  // Reload once when a new service worker takes control, so users get the fresh app shell.
   let swRefreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (swRefreshing) return;
