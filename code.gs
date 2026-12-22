@@ -1,4 +1,4 @@
-var SCRIPT_VERSION = 'gs.3.1g';
+var SCRIPT_VERSION = 'gs.3.2';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -24,6 +24,31 @@ function doPost(e) {
       setSheetSize(newSheet, 501, 4);
       newSheet.getRange(1, 1, 1, 4).setValues([['Date', names[0], names[1], 'Scorekeeper']]);
       return jsonOutput({"status": "success", "created": true, "names": names, "script_version": SCRIPT_VERSION});
+    }
+
+    if (payload.mode === 'delete') {
+      var deleteNames = validateNames(payload.names);
+      if (!requestedName) throw new Error("sheet is required");
+      var deleteSheetName = validateSheetName(requestedName);
+      var deleteSheet = ss.getSheetByName(deleteSheetName);
+      if (!deleteSheet) throw new Error("Sheet not found");
+      if (!sheetNamesMatch(deleteSheet, deleteNames)) throw new Error("Player names do not match this sheet");
+      var deleteTz = ss.getSpreadsheetTimeZone();
+      var targetKey = gameDateKey(payload.date, deleteTz);
+      if (!targetKey) throw new Error("A valid date timestamp is required");
+      var deleteValues = deleteSheet.getDataRange().getValues();
+      var deleted = 0;
+      for (var d = deleteValues.length - 1; d >= 1; d--) {
+        if (gameDateKey(deleteValues[d][0], deleteTz) === targetKey) {
+          deleteSheet.deleteRow(d + 1);
+          deleted++;
+        }
+      }
+      return jsonOutput({
+        "status": "success",
+        "deleted": deleted,
+        "script_version": SCRIPT_VERSION
+      });
     }
 
     if (payload.mode && payload.mode !== 'append') {
