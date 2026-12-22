@@ -346,12 +346,16 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .property-options input[readonly]{opacity:0.75;font-family:monospace;}
 .scrabble-tile{font-size:12px;font-weight:700;letter-spacing:0.06em;color:var(--color-text-primary);padding:4px 8px;border:1.5px solid currentColor;border-radius:6px;line-height:1;}
 .property-sheet textarea.export-area{height:auto;flex:1;min-height:0;line-height:18px;padding:8px 9px;margin:0;color:var(--color-text-primary);}
+.score-status.blank{visibility:hidden;}
+.msg-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,0.4);}
+.msg-box{width:100%;max-width:320px;background:var(--color-background-primary);color:var(--color-text-primary);border-radius:var(--border-radius-md);padding:18px;text-align:center;}
+.msg-text{font-size:18px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;margin-bottom:14px;}
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.127';
+const APP_VERSION = 'v2.1.128';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -573,7 +577,7 @@ document.addEventListener('click', event => {
   stopStatsYearAnimation();
   if(S.tab===2 && S.clearConfirm){
   }else if(S.tab===0){
-    if(S.style==='domino'){
+    if(S.style==='domino' && !clickedOn(event,'.tabbar,.hist-mini')){
       if(S.phase==='start' && !event.target.closest('.scard')){
         notifyStarterPrompt();
       }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard')){
@@ -888,11 +892,11 @@ function beginCloudDownload(){
   setStatus('Enter the sheet name and optional scorekeeper name.',0);
 }
 
-async function downloadCloudContest(){
+async function downloadCloudContest(sheetId){
   const sheetField=document.getElementById('cloud-sheet-name');
-  const sheetName=String(sheetField ? sheetField.value : S.cloudSheetName || '');
+  const sheetName=String(sheetId ?? (sheetField ? sheetField.value : S.cloudSheetName || ''));
   const scorekeeperField=document.getElementById('cloud-scorekeeper');
-  const scorekeeper=String((scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
+  let scorekeeper=String(sheetId!==undefined ? '' : (scorekeeperField ? scorekeeperField.value : '') || S.cloudScorekeeper || S.names[0] || '').trim();
   if(!validCloudSheetName(sheetName)){
     setStatus('Enter a valid sheet name (1–100 characters; no /, \\, ?, *, [ ], or :).',5000,'error');
     return;
@@ -908,6 +912,7 @@ async function downloadCloudContest(){
     const result=await cloudRequest('download cloud contest',`${CLOUD_API_URL}${query}`,{mode:'cors',cache:'no-store'});
     const names=normalizeContestNames(result.names);
     if(names.length!==2) throw new Error('The score sheet does not contain two player names');
+    scorekeeper=scorekeeper || names[0];
     const contest=sheetName;
     const expectedEpoch=epochSnapshot.get(contest);
     if(expectedEpoch!==undefined && expectedEpoch!==getClearEpoch(contest)){
@@ -1433,6 +1438,7 @@ function createContestFromData(){
     String(player1 ? player1.value : (S.newNames[0] || '')).trim(),
     String(player2 ? player2.value : (S.newNames[1] || '')).trim()
   ];
+  if(names[0].startsWith('@')) return downloadCloudContest(names[0].slice(1).trim());
   if(names.length!==2 || !names[0] || !names[1]){
     setStatus('Enter both player names.',5000,'error');
     return;
@@ -1977,6 +1983,8 @@ function showHelp(){
   S.helpTab = S.tab;
   if (S.tab === 2 && S.clearConfirm) {
     S.helpMessage = `Erase local data for ${S.clearConfirm.names[0] || 'Player 1'} vs ${S.clearConfirm.names[1] || 'Player 2'}?\nThe server copy remains.`;
+  } else if (S.tab === 1) {
+    S.helpMessage = 'Tap a stats panel to cycle through its views.';
   } else if (S.tab === 0) {
     if (S.style==='qwirkle') {
       S.helpMessage = `Tap a player to set active, press a digit to score, or press 0 then two digits (e.g. 011). Press 0 twice to switch players, or double-tap a player tile for two digits.`;
@@ -2006,7 +2014,7 @@ function showHelp(){
     S.helpMessage = `Erase removes local scores for this contest. The server copy remains if Cloud was enabled.`;
   } else if (S.tab === 2) {
     S.helpMessage = {
-      contests:'Select a contest, add players with +, or remove a local contest with −.',
+      contests:'Select a contest, add players with + (or enter @ID as Player 1 to download one), or remove a local contest with −.',
       options:'Toggle Cloud, Dark mode, and First player indicator. Choose game style (Scrabble, Qwirkle, Domino), Max score (Domino only), Scorer, and view the contest ID.',
       scores:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
     }[S.optionsTab] || '';
@@ -2696,7 +2704,7 @@ function patchMiniHistory(historyEntries) {
       pair.textContent=(entry.scores || []).join('/');
       const label=document.createElement('span');
       label.className='hist-mini-label';
-      label.textContent=entry.label || '';
+      label.textContent=String(entry.label || '').replace(/^(.*) (game|hand)$/,'$2 $1');
       row.append(pair,label);
     }
     return row;
@@ -3291,6 +3299,26 @@ function setStatsYear(value){
   render();
 }
 
+// composedPath still lists the ancestors after a handler has re-rendered the target away
+function clickedOn(event,selector){
+  return event.composedPath().some(el=>el.matches && el.matches(selector));
+}
+
+function renderPopup(text){
+  let overlay=document.getElementById('msg-popup');
+  if(!text){ if(overlay) overlay.remove(); return; }
+  if(!overlay){
+    overlay=document.createElement('div');
+    overlay.id='msg-popup';
+    overlay.className='msg-overlay';
+    overlay.setAttribute('role','alertdialog');
+    overlay.innerHTML='<div class="msg-box"><div class="msg-text"></div><button type="button" class="action-btn primary">OK</button></div>';
+    overlay.onclick=event=>{event.stopPropagation();ackStatus();};
+    document.body.appendChild(overlay);
+  }
+  overlay.querySelector('.msg-text').textContent=text;
+}
+
 function render(){
   const appEl = document.getElementById('app');
   if (!appEl) return;
@@ -3312,18 +3340,13 @@ function render(){
     return `<div class="tbtab ${S.tab===i?'active':''} ${unavailable?'disabled':''}" onclick="${unavailable?'':'setTab('+i+')'}">${tabIcons[i]}<span>${n}</span></div>`;
   }).join('');
   
-  let defaultStartStatus = '';
   const activeHelpMessage = S.helpTab === S.tab ? S.helpMessage : '';
   const controlsDisabled = S.style==='domino' && (waitingForHighDouble() || S.phase === 'start');
-  const statusText = S.status || activeHelpMessage || defaultStartStatus;
-  const isNewContestHelp = !S.status && !activeHelpMessage && defaultStartStatus === 'Add player names and press Add.';
-  const isHelpIcon = !(S.status || activeHelpMessage);
-  const statusIcon = isHelpIcon ? '?' : '&#10003;';
-  const statusIconClass = `status-icon${isHelpIcon ? ' help-icon' : ''}`;
-  const statusClick = S.status || activeHelpMessage ? 'ackStatus()' : (isNewContestHelp ? 'S.hideNewContestHelp=true;render()' : 'showHelp()');
+  const statusText = S.status || activeHelpMessage;
+  renderPopup(statusText);
   
   const historyEntries = S.scoreHistory || [];
-  const showHistory = !S.status && !activeHelpMessage && historyEntries.length > 0;
+  const showHistory = historyEntries.length > 0;
 
   // Targeted DOM update for Tab 0 if already mounted
   const isTab0Mounted = S.tab === 0 && appEl.dataset.tab === '0' && appEl.querySelector('.scoreboard');
@@ -3369,28 +3392,10 @@ function render(){
       }
     });
 
-    const statusBar = appEl.querySelector('.status-bar');
-    const statusTextEl = appEl.querySelector('.status-bar .status-text');
-    const statusIconEl = appEl.querySelector('.status-bar .status-icon');
-    if (statusBar) statusBar.setAttribute('onclick', statusClick);
-    if (statusIconEl) {
-      statusIconEl.className = statusIconClass;
-      statusIconEl.innerHTML = statusIcon;
-    }
-    
-    if (statusTextEl) {
-      if (statusText) {
-        statusTextEl.innerHTML = escapeHTML(statusText).replace(/\n/g, '<br/>');
-        statusTextEl.classList.remove('empty');
-      } else if (showHistory) {
-        statusTextEl.classList.remove('empty');
-        patchMiniHistory(historyEntries);
-      } else {
-        statusTextEl.innerHTML = defaultStartStatus ? escapeHTML(defaultStartStatus) : '&nbsp;';
-        if (!defaultStartStatus) statusTextEl.classList.add('empty');
-        else statusTextEl.classList.remove('empty');
-      }
-    }
+    // 4. Recent scores
+    const recentBox = appEl.querySelector('.score-status');
+    if (recentBox) recentBox.classList.toggle('blank', !showHistory);
+    if (showHistory) patchMiniHistory(historyEntries);
 
     const tabbarEl = appEl.querySelector('.tabbar');
     if (tabbarEl) tabbarEl.innerHTML = tabbar;
@@ -3416,10 +3421,6 @@ function render(){
     }).join('');
     const dominoLabel=domTile();
 
-    const statusInner = statusText 
-      ? escapeHTML(statusText).replace(/\n/g, '<br/>') 
-      : (showHistory ? '<div class="hist-mini"></div>' : '&nbsp;');
-
     content=`
       <div class="scoreboard">${cards}</div>
       <div class="numpad-wrap">
@@ -3431,12 +3432,7 @@ function render(){
         </div>
       </div>
       <div id="display-bar" class="display-bar hidden-entry">${S.display || '0'}</div>
-      <div class="status-bar score-status" onclick="${statusClick}">
-        <div class="status-text ${(!statusText && !showHistory && !defaultStartStatus) ? 'empty' : ''}">
-          ${statusInner}
-        </div>
-        <div class="${statusIconClass}">${statusIcon}</div>
-      </div>
+      <div class="status-bar score-status ${showHistory?'':'blank'}"><div class="status-text"></div></div>
     `;
   } else if(S.tab===1){
     const allGames = S.pastGames || [];
@@ -3625,10 +3621,6 @@ function render(){
     const contestTitle = S.names[0] && S.names[1]
       ? `${escapeHTML(S.names[0])}<span class="vs-label">vs</span>${escapeHTML(S.names[1])}`
       : 'Select a contest';
-    const sheetStatus = `<div class="status-bar option-status" onclick="event.stopPropagation();" ondblclick="showVersionStamp()">
-      <div class="status-text ${S.status || activeHelpMessage?'':'empty'}">${escapeHTML(S.status || activeHelpMessage || '').replace(/\n/g,'<br/>')}</div>
-      <button class="${statusIconClass}" onclick="${statusClick}; event.stopPropagation();" aria-label="${statusIcon==='?'?'Show help':'Dismiss status'}">${statusIcon}</button>
-    </div>`;
     let panel = '';
     let panelAction = '';
     if(optionsTab==='contests'){
@@ -3684,20 +3676,17 @@ function render(){
       panelAction = `<button id="data-import-button" class="action-btn primary" onclick="doImport()" ${dataHasScores(importText)?'':'disabled'}>Import</button>`;
     }
     content = `
-      <div class="options-heading">${contestTitle}</div>
+      <div class="options-heading" ondblclick="showVersionStamp()">${contestTitle}</div>
       <div class="options-tabs" role="tablist" aria-label="Settings">
         ${['contests','options','scores'].map(tab =>
           `<button class="options-tab ${optionsTab===tab?'active':''}" role="tab" aria-selected="${optionsTab===tab}" onclick="setOptionsTab('${tab}')">${tab[0].toUpperCase()+tab.slice(1)}</button>`
         ).join('')}
       </div>
       <section class="property-sheet">${panel}<div class="property-footer">${panelAction}</div></section>
-      ${sheetStatus}
     `;
   }
 
-  const showStatusBarBottom = S.tab !== 0 && S.tab !== 1;
-  const statusHtml = !showStatusBarBottom || S.tab === 2 ? '' : `<div class="status-bar" onclick="${statusClick}"><div class="status-text ${statusText?'':'empty'}">${statusText||' '}</div><div class="${statusIconClass}">${statusIcon}</div></div>`;
-  appEl.innerHTML = `<div class="tab-content">${content}${statusHtml}</div><div class="tabbar">${tabbar}</div>`;
+  appEl.innerHTML = `<div class="tab-content">${content}</div><div class="tabbar">${tabbar}</div>`;
   const scoresHistory = appEl.querySelector('.stats-scores-history');
   if(scoresHistory) {
     scoresHistory.scrollTop = existingScoresHistoryScrollTop === null
@@ -3727,6 +3716,11 @@ document.addEventListener('keydown', event => {
   const target = event.target;
   const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
   if(isInput) return;
+  if(document.getElementById('msg-popup')){
+    if(event.key === 'Escape' || event.key === 'Enter'){ event.preventDefault(); ackStatus(); }
+    return;
+  }
+
   if(S.tab === 1 && S.statsBox2 === 2 && (event.key === 'j' || event.key === 'k') &&
       !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
     const scoresHistory = document.getElementById('stats-scores-history');
@@ -3749,9 +3743,9 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('click', event => {
   if(Date.now() - LAST_STATUS_SET < 150) return;
-  if(!S.status) return;
-  if(event.target.closest('.status-bar')) return;
-  clearStatus();
+  if(S.status || (S.helpMessage && S.helpTab === S.tab)) return;
+  if(clickedOn(event,'button,input,textarea,select,label,a,[onclick],.tabbar,.hist-mini,.msg-overlay,.contest-list,.stats-scores-history')) return;
+  showHelp();
 });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
