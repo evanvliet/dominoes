@@ -347,16 +347,16 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .scrabble-tile{font-size:12px;font-weight:700;letter-spacing:0.06em;color:var(--color-text-primary);padding:4px 8px;border:1.5px solid currentColor;border-radius:6px;line-height:1;}
 .property-sheet textarea.export-area{height:auto;flex:1;min-height:0;line-height:18px;padding:8px 9px;margin:0;color:var(--color-text-primary);}
 .score-status.blank{visibility:hidden;}
-.msg-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,0.4);}
-.msg-box{width:100%;max-width:320px;background:var(--color-background-primary);color:var(--color-text-primary);border-radius:var(--border-radius-md);padding:18px;text-align:center;}
-.msg-text{font-size:18px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;margin-bottom:14px;}
+.msg-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;}
+.msg-box{width:240px;max-width:80vw;padding:10px 12px;text-align:center;background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);box-shadow:0 4px 16px rgba(0,0,0,0.18);}
+.msg-text{font-family:var(--font-sans);font-size:13px;line-height:1.35;font-weight:400;color:var(--color-text-secondary);white-space:pre-line;overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.128';
-const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbwrnuDXka6wp3dc9nqUnB11rWmP0-VqpQ7GyFsNTV4cJ2WqeCUNsZmJqE2Af2LuTzg/exec";
+const APP_VERSION = 'v2.1.129';
+const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzzrtDBxI1OWQOk_Hd4pWzvfKbRhsquzBmxlimLR2wngzEzRuzPwQuhl8xqouwOZUI/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
 const BACKUP_CONFIG_KEY = 'dom_backup_config_v2';
@@ -423,7 +423,8 @@ function gameWinnerIdx(game){
 function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
   if(!Array.isArray(history)) history=[];
   const knownKeys=new Set(history.filter(entry=>entry.kind==='game' && entry.gameKey).map(entry=>entry.gameKey));
-  const missing=(games || []).filter(game=>{
+  const recent=[...(games || [])].sort((a,b)=>gameKey(a).localeCompare(gameKey(b))).slice(-RECENT_SCORE_GAMES);
+  const missing=recent.filter(game=>{
     const key=gameKey(game);
     if(knownKeys.has(key)) return false;
     knownKeys.add(key);
@@ -447,6 +448,9 @@ function ensureGameHistoryEntries(games, names, history=S.scoreHistory){
 function truncateScoreHistory(history, records=[]){
   if(!Array.isArray(history)) return [];
   const gameEntries=history.filter(entry=>entry.kind==='game');
+  if(gameEntries.length>RECENT_SCORE_GAMES){
+    history=history.slice(history.indexOf(gameEntries[gameEntries.length-RECENT_SCORE_GAMES-1])+1);
+  }
   const recentGameIds=new Set(gameEntries.slice(-RECENT_SCORE_GAMES).map(entry=>entry.id));
   const liveIds=new Set((records || []).map(record=>record.id));
   let inRecentWindow=recentGameIds.size===0;
@@ -981,7 +985,7 @@ function beginPlayerEntry(){
   S.optionsDataText='';
   save();
   render();
-  setStatus('Add player names and press Add.',0);
+  S.status='';save();render();
 }
 
 function showVersionStamp(){
@@ -1869,6 +1873,7 @@ function highDoublePrompt(){
 
 function addScoreHistoryEntry(entry){
   S.scoreHistory.push(entry);
+  if(entry.kind==='game') S.scoreHistory=truncateScoreHistory(S.scoreHistory,S.records);
   S.shouldScrollHistory=true;
 }
 
@@ -2978,7 +2983,7 @@ function handleContestChange(val) {
     S.optionsDataText='';
     save();
     render();
-    setStatus('Add player names and press Add.');
+    S.status='';save();render();
   } else if (val === '__DOWNLOAD__') {
     beginCloudDownload();
   } else if (val && S.contests[val]) {
@@ -3312,7 +3317,7 @@ function renderPopup(text){
     overlay.id='msg-popup';
     overlay.className='msg-overlay';
     overlay.setAttribute('role','alertdialog');
-    overlay.innerHTML='<div class="msg-box"><div class="msg-text"></div><button type="button" class="action-btn primary">OK</button></div>';
+    overlay.innerHTML='<div class="msg-box"><div class="msg-text"></div></div>';
     overlay.onclick=event=>{event.stopPropagation();ackStatus();};
     document.body.appendChild(overlay);
   }
@@ -3676,7 +3681,7 @@ function render(){
       panelAction = `<button id="data-import-button" class="action-btn primary" onclick="doImport()" ${dataHasScores(importText)?'':'disabled'}>Import</button>`;
     }
     content = `
-      <div class="options-heading" ondblclick="showVersionStamp()">${contestTitle}</div>
+      <div class="options-heading" onclick="showVersionStamp()">${contestTitle}</div>
       <div class="options-tabs" role="tablist" aria-label="Settings">
         ${['contests','options','scores'].map(tab =>
           `<button class="options-tab ${optionsTab===tab?'active':''}" role="tab" aria-selected="${optionsTab===tab}" onclick="setOptionsTab('${tab}')">${tab[0].toUpperCase()+tab.slice(1)}</button>`
@@ -3745,6 +3750,7 @@ document.addEventListener('click', event => {
   if(Date.now() - LAST_STATUS_SET < 150) return;
   if(S.status || (S.helpMessage && S.helpTab === S.tab)) return;
   if(clickedOn(event,'button,input,textarea,select,label,a,[onclick],.tabbar,.hist-mini,.msg-overlay,.contest-list,.stats-scores-history')) return;
+  if(S.tab===2 && S.optionsDataMode==='new-contest') return;
   showHelp();
 });
 
