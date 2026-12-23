@@ -350,12 +350,14 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .msg-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;}
 .msg-box{width:240px;max-width:80vw;padding:10px 12px;text-align:center;background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);box-shadow:0 4px 16px rgba(0,0,0,0.18);}
 .msg-text{font-family:var(--font-sans);font-size:13px;line-height:1.35;font-weight:400;color:var(--color-text-secondary);white-space:pre-line;overflow-wrap:anywhere;}
+.hist-mini{scroll-snap-type:y mandatory;}
+.hist-mini-row{scroll-snap-align:start;flex-shrink:0;}
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.129';
+const APP_VERSION = 'v2.1.131';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbwrnuDXka6wp3dc9nqUnB11rWmP0-VqpQ7GyFsNTV4cJ2WqeCUNsZmJqE2Af2LuTzg/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -580,14 +582,6 @@ let winnerFlashTimer=null;
 document.addEventListener('click', event => {
   stopStatsYearAnimation();
   if(S.tab===2 && S.clearConfirm){
-  }else if(S.tab===0){
-    if(S.style==='domino' && !clickedOn(event,'.tabbar,.hist-mini')){
-      if(S.phase==='start' && !event.target.closest('.scard')){
-        notifyStarterPrompt();
-      }else if(S.alternate && waitingForHighDouble() && !event.target.closest('.scard')){
-        notifyHighDoublePrompt();
-      }
-    }
   }
   if(S.showFirstPlayer){
     S.showFirstPlayer=false;
@@ -686,7 +680,7 @@ function setBackupEnabled(enabled){
     S.optionsDataText='';
     save();
     render();
-    setStatus('Cloud backup is off for this contest.',0);
+    S.status='';save();render();
     return;
   }
   S.cloudSheetName=sheetName;
@@ -777,7 +771,7 @@ async function saveCloudSettings(enable=S.backupEnabled){
       }
     });
     if(S.contestId===contest){
-      setStatus(enable?'Cloud backup enabled.':'Cloud backup disabled.',0,'status');
+      S.status='';save();render();
       if(enable) syncActiveContest();
     }
   }catch(error){
@@ -999,7 +993,7 @@ function toggleDarkMode(enabled){
   save();
   S.helpMessage='';
   S.helpTab=-1;
-  setStatus(enabled?'Dark mode enabled.':'Using system appearance.',0,'status');
+  S.status='';save();render();
 }
 
 function getVersionStamp(){
@@ -1108,7 +1102,7 @@ function reportCloudSyncFailure(error, contestKey, config, fallbackOperation){
   setStatus(`Cloud ${diagnostic.operation} failed${status}. Copy diagnostics in Cloud settings for details.`,7000,'error');
 }
 
-async function copyCloudDiagnostics(){
+async function copyCloudDiagnostics(button){
   if(!S.cloudSyncDiagnostic || S.cloudSyncDiagnosticContest!==S.contestId) return;
   const text=JSON.stringify(S.cloudSyncDiagnostic,null,2);
   try{
@@ -1126,7 +1120,7 @@ async function copyCloudDiagnostics(){
       field.remove();
       if(!copied) throw new Error('Clipboard copy was not permitted.');
     }
-    setStatus('Sync diagnostics copied. The backup ID is not included.',4000,'status');
+    if(button) button.textContent='Copied';
   }catch(error){
     setStatus('Could not copy diagnostics. Check browser clipboard permissions.',5000,'error');
   }
@@ -1454,7 +1448,7 @@ function createContestFromData(){
   S.optionsDataText='';
   S.optionsDataDirty=false;
   switchContest(newId);
-  setStatus(`Contest selected: ${names[0]} vs ${names[1]}.`,0);
+  S.status='';save();render();
 }
 
 function cancelOptionsData(){
@@ -1956,16 +1950,6 @@ function flashWinner(index){
   },1500);
 }
 
-function notifyStarterPrompt(){
-  if(!S.alternate) return;
-  setStatus('Click player with high double to start a new game.',0,'error');
-}
-
-function notifyHighDoublePrompt(){
-  if(!S.alternate) return;
-  setStatus('Click player with high double to start a new game.',0,'error');
-}
-
 function clearHelp(){
   S.helpMessage='';S.helpTab=-1;save();render();
 }
@@ -2123,11 +2107,9 @@ function pressKey(v){
     return;
   }
   if(S.phase==='start'){
-    notifyStarterPrompt();
     return;
   }
   if(waitingForHighDouble()){
-    notifyHighDoublePrompt();
     return;
   }
   if(S.gameOver||S.phase==='end')return;
@@ -2160,11 +2142,9 @@ function delKey(){
     return;
   }
   if(S.phase==='start'){
-    notifyStarterPrompt();
     return;
   }
   if(waitingForHighDouble()){
-    notifyHighDoublePrompt();
     return;
   }
   const hadPlayerHighlight = S.starterSelection || S.showFirstPlayer;
@@ -2397,11 +2377,9 @@ function callDomino(event){
     return;
   }
   if(S.phase==='start'){
-    notifyStarterPrompt();
     return;
   }
   if(waitingForHighDouble()){
-    notifyHighDoublePrompt();
     return;
   }
   clearStarterSelection();
@@ -2645,6 +2623,27 @@ function deleteScore(id){
   }
 }
 
+function showScoreHelp(event){
+  event.stopPropagation();
+  const needsStarter=S.style==='domino' && S.alternate && (S.phase==='start' || waitingForHighDouble());
+  setStatus(needsStarter
+    ? 'Click player with high double to start a new game.'
+    : 'Enter score first then click on player to credit.  Click red x to delete mistake.',0,'status');
+}
+
+// size the list to a whole number of rows so none is cut off
+function fitHistoryRows(list){
+  const box=list && list.parentElement;
+  const row=list && list.firstElementChild;
+  if(!box || !row || !row.offsetHeight) return;
+  const style=getComputedStyle(list);
+  const gap=parseFloat(style.rowGap) || 0;
+  const padding=(parseFloat(style.paddingTop) || 0)+(parseFloat(style.paddingBottom) || 0);
+  const count=Math.max(1,Math.floor((box.clientHeight-padding+gap)/(row.offsetHeight+gap)));
+  list.style.flex='0 0 auto';
+  list.style.height=`${count*(row.offsetHeight+gap)-gap+padding}px`;
+}
+
 function patchMiniHistory(historyEntries) {
   const statusTextContainer = document.querySelector('.status-bar .status-text');
   if (!statusTextContainer) return;
@@ -2654,7 +2653,7 @@ function patchMiniHistory(historyEntries) {
     statusTextContainer.innerHTML = '<div class="hist-mini"></div>';
     list = statusTextContainer.querySelector('.hist-mini');
   }
-  list.onclick=event=>event.stopPropagation();
+  list.onclick=null;
   const oldScrollTop=list.scrollTop;
   const wasAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<8;
   const nextRows=historyEntries.map(entry=>{
@@ -2709,12 +2708,13 @@ function patchMiniHistory(historyEntries) {
       pair.textContent=(entry.scores || []).join('/');
       const label=document.createElement('span');
       label.className='hist-mini-label';
-      label.textContent=String(entry.label || '').replace(/^(.*) (game|hand)$/,'$2 $1');
+      label.textContent=String(entry.label || '').replace(/ (game|hand)$/,'');
       row.append(pair,label);
     }
     return row;
   });
   list.replaceChildren(...nextRows);
+  fitHistoryRows(list);
   if(S.shouldScrollHistory || wasAtBottom) list.scrollTop=list.scrollHeight;
   else list.scrollTop=oldScrollTop;
   S.shouldScrollHistory=false;
@@ -3437,7 +3437,7 @@ function render(){
         </div>
       </div>
       <div id="display-bar" class="display-bar hidden-entry">${S.display || '0'}</div>
-      <div class="status-bar score-status ${showHistory?'':'blank'}"><div class="status-text"></div></div>
+      <div class="status-bar score-status ${showHistory?'':'blank'}" onclick="showScoreHelp(event)"><div class="status-text"></div></div>
     `;
   } else if(S.tab===1){
     const allGames = S.pastGames || [];
@@ -3668,12 +3668,12 @@ function render(){
           </div>
         </div>
         <div class="property-options-group">
-          <div class="cloud-form-row"><label for="target-score">Max</label><input id="target-score" class="cloud-input" type="number" value="${isDomino?S.target:0}" min="${isDomino?'25':'0'}" max="500" step="25" ${isDomino?'':'disabled'} onchange="S.target=Math.max(25,parseInt(this.value)||50);save();setStatus('Max score updated.',0);" inputmode="numeric"/></div>
+          <div class="cloud-form-row"><label for="target-score">Max</label><input id="target-score" class="cloud-input" type="number" value="${isDomino?S.target:0}" min="${isDomino?'25':'0'}" max="500" step="25" ${isDomino?'':'disabled'} onchange="S.target=Math.max(25,parseInt(this.value)||50);S.status='';save();render();" inputmode="numeric"/></div>
           <div class="cloud-form-row"><label for="scorer-name">Scorer</label><input id="scorer-name" class="cloud-input" type="text" value="${escapeHTML(S.scorekeeperName || '')}" placeholder="${escapeHTML(S.names[0] || '')}" oninput="setScorerName(this.value)"/></div>
           <div class="cloud-form-row"><label for="contest-id">ID</label><input id="contest-id" class="cloud-input" type="text" value="${escapeHTML(S.contestId || '')}" readonly aria-label="Contest ID"/></div>
         </div>
       </div>`;
-      panelAction = hasCloudDiagnostic ? `<button class="action-btn" onclick="copyCloudDiagnostics()">Copy diagnostics</button>` : '';
+      panelAction = hasCloudDiagnostic ? `<button class="action-btn" onclick="copyCloudDiagnostics(this)">Copy diagnostics</button>` : '';
     }else if(optionsTab==='scores'){
       panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true;updateImportButton(this.value)">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
         `;
@@ -3717,6 +3717,12 @@ function render(){
 
 load();
 startupLoading=false;
+if(typeof window !== 'undefined'){
+  window.addEventListener('resize',()=>{
+    const list=document.querySelector('.hist-mini');
+    if(list){ fitHistoryRows(list); list.scrollTop=list.scrollHeight; }
+  });
+}
 document.addEventListener('keydown', event => {
   const target = event.target;
   const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
@@ -3746,14 +3752,6 @@ document.addEventListener('keydown', event => {
   else if(event.key === 's' || event.key === 'S') { event.preventDefault(); setTab(1); }
   else if(event.key === 'o' || event.key === 'O') { event.preventDefault(); setTab(2); }
 });
-document.addEventListener('click', event => {
-  if(Date.now() - LAST_STATUS_SET < 150) return;
-  if(S.status || (S.helpMessage && S.helpTab === S.tab)) return;
-  if(clickedOn(event,'button,input,textarea,select,label,a,[onclick],.tabbar,.hist-mini,.msg-overlay,.contest-list,.stats-scores-history')) return;
-  if(S.tab===2 && S.optionsDataMode==='new-contest') return;
-  showHelp();
-});
-
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(reg => {

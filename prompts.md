@@ -2475,3 +2475,460 @@ line text vertically:
 
 and space equally vertically (now the Max line takes more vertical space
 
+#### n114
+n114
+
+two issues:
+
+slow startup, someway to put any cloud sync other delay on a separate thread or otherwise make scores tab show up quickly
+
+host / guest getting failed sync. how best to debug?
+
+#### n115
+ n115
+
+README.md
+
+Needs updating:
++ screenshots
++ options redo
++ cloud issues
++ google spreadsheet backup
++ security issues
+
+Can you give this a go? List parts most needing attention.
+#### n116
+n116
+
+players, erase, if no cloud, should have simpler data gone message.
+at least for status messages. 
+
+Cloud Enable shoud be disabled until ID entered.
+Data Import same - disable until scores present.
+
+move back to main branch, like to be on github io
+
+still like to either branch or incorporate alternate:
+cloud (r2, oracle)
+scores (pool, more players, UI)
+options (json config)
+
+some way to move back to main branch and facilitate downstream tweaking
+
+scores: center text vertically, but fixed on player tiles. E.g. pretend 0
+is there even if not displayed.
+
+add some ... (in progress) while downloading data or otherwise not responsive
+
+
+
+
+#### n117
+n117
+
+add support for Qwirkle option, below 'first guidance' option:
++ replace domino icon with qwirkle one
++ set max score to be 0
++ every domino is a game end
++ suppress hand messages
++ clear scores on tiles on game end
++ each key press adds a digit to score
++ double tap tile indicates large score - second digit coming
++ else also alternates player
++ click 0 to swap or trade
++ use circle highlight to indicate player (stays on player
+  after double tap)
+
+#### n118
+n118
+
+add support for Qwirkle option, below 'first guidance' option:
+    + replace domino icon with qwirkle one
+    + set max score to be 0
+    + every domino is a game end
+    + suppress hand messages
+    + clear scores on tiles on game end
++ each key press adds a digit to score
+  no scores appear
++ double tap tile indicates large score - second digit coming
+  expect double tap to show digit in recent scores, then add
+  subsequent digit and assign score to current player, get nothing
++ else also alternates player
+  do not see active player light swap or score added on digit press
+    + click 0 to swap or trade
++ use circle highlight to indicate player (stays on player
+  after double tap)
+
+also:
+  reduce font for VS in AA VS BB
+
+#### n119
+n 119
+
+qwirkle:
+need green dot on first player to start, just by convention, no need to click.
+entering 0 then 0 skips to the next player, so easy to skip to the second
+    player. background:
+        rare that scores > 9 ergo the score on single key press. But larger scores
+        possible. ideas, please implement the first:
+        + use 0 then use next two digits, next digit 0 then skip to next player
+        + double tap player to read next two digits
+        + double tap any key to append next digit
+        + scores display updates upon each key press
+leave recent scores for last three games. leave older games just without their scores.
+
+
+recent score icons:
+  blue star - game
+  red x - recent score, delete score on click
+  domino icon - hand total
+  (red x a bit bolder, make as from one font, similar size, etc.)
+
+
+dominoes scoring:
+    local new game A vs Bk
+    click A for first player
+    press 1, B and B gets one point
+    press 2 and sub-total bar shows up, flashing screen
+
+    expect:
+    no subtotal score total appearing, just number in the recent scores.
+
+handle entry error at end of game. Please comment on this approach:
+    allow previous scores to be deleted. if game
+    total not reached, append subsequent scores at that point until game score
+    reached. depends on not committing game scores to cloud until end of session.
+    unlikely this occurs long ago, so just hold games for 5 minutes before
+    updating cloud.
+#### n120
+n120
+
+qwirkle:
+
+need dot to indicate which player will score. 
+new game now starts with no dot. need dot.
+
+need 0 overloading:
+enter 0 twice to switch to other player. 
+enter 0 once and folloing 2 digits are score.
+e.g. to score 11 press 011.
+
+need scores to persist for games during this session in display of recent scores.
+currently forgets scores of previous games.
+
+
+
+
+#### n121
+n121
+
+fix deletion of previous game scores, options:
+- delete all subsequent scores
+- allow only on previous game and replay until game
+- cut and paste recent scores display
+- replace vs delete for previous game
+- use case is:
+    suzette times 6 twice and then domino, now have an
+    unrecoverable error. but rare, and caught quickly, if at all.
+lets go with delete all susbsequent scores. and delete
+only works on final score of game and red x (delete function)
+turns off after 2 subsequent scores.
+
+clear (-) for Host vs Guest, delete all local scores.
+
+make for fast startup if no internet, suppress warning until failed update, and only once.
+
+
+qwirkle scoring: add scores, press qwirkle button, get game in recent scores, all scores erased, add more scores, no red x and qwirkle button broken, does not end game. expect: preserve recent scores, and subsequent games work with red x's and game totals.
+
+#### n122
+n122
+
+may bad, did sloppy job of specifying scoring. and last score before game end. intended behavior:
+
+dominoes scoring was working fine, please restore to as before, just the tweak that the final score on a game keeps it's red x and is delectable up until two more scores are added. if it is deleted, just delete it and subsequent scores. any other score deletion just deletes that score
+
+qwirkle score accommodates almost always one digit score and almost always strict alternation. therefor,
+(a) highlight current player that will get the next score with a green dot
+(b) in rare case that score is > 9, press 0 first followed by 2 digits that are the score
+(c) if player exchanges, vs. scoring, press 0 first and then another 0 to alternate current player
+(d) as for dominoes scoring, scores remain delectable (with red x) until end of game. Scores for games in the current session remain visible (but without red x, except last score of previous game and current game scores) until end of session. Do save scores for last game to enable picking
+up play after interruption.
+
+please implement if clear, but advise any ambiguity first.
+#### n123
+n123
+
+still not right.
+
+dominoes scoring: all scores for current game are deletable, and hand and totals recalculateed accordingly
+it is only the last completed game that allows for its final score to be deleted, in which case subsequent
+scores are also deleted. this is to allow fixing up a type on the final score of a game.
+
+qwirkley scoring:
+not restored to intended aternate player with 0 overloading. again:
+highlight player tile that gets the next score (first player at start of game)
+after each digit, that is a score fot that user and switch to other player
+if score is greater> 9, then enter 0 followed by 2 digits to enter score > 9
+to change players without score, enter 0 then another 0.
+this was all working well before, the only changes needed were:
+1. preserving display of previous scores in games of this session.
+2. only scores for current game have a red x and can be deleted.
+3. older scores have just a - vs. red x
+#### n124
+n124
+
+from n121, please implement:
+clear (-) for Host vs Guest, delete all local scores.
+
+already done, but please check:
+make for fast startup if no internet, suppress warning until failed update, and only once.
+
+main issue is end of game.
+dominoes at game end:
+delete last entry of previous game
+get: ui for new game start
+expect: ui for score, totals recalculated by scores up to that point,
+subsequent scores deleted, proceed as game not finished
+also, red x on last entry disappears after a couple of scores entered
+for next game.
+--
+qwirkle at game end:
+delete last entry of previous game
+get: continues on as though no end of game, score totals reset to 0
+expect: score totals recalculated on scores up to that last entry, game
+proceeds at that point. red x disappears after a couple of scores entered.
+
+both: turn off red x for last entry of previous game after subsequent
+scores entered. all this is only to allow fixup of bad score at end of
+game.
+
+notes from n121, background on end of game processinrg.
+
+fix deletion of previous game scores, options:
+- delete all subsequent scores
+- allow only on previous game and replay until game
+- cut and paste recent scores display
+- replace vs delete for previous game
+- use case is:
+    suzette times 6 twice and then domino, now have an
+    unrecoverable error. but rare, and caught quickly, if at all.
+lets go with delete all susbsequent scores. and delete
+only works on final score of game and red x (delete function)
+turns off after 2 subsequent scores.
+
+qwirkle scoring: add scores, press qwirkle button, get game in recent scores, all scores erased, add more scores, no red x and qwirkle button broken, does not end game. expect: preserve recent scores, and subsequent games work with red x's and game totals.
+
+#### n125
+n125
+
+like making version stamp reflect note number, please make
+v.2.1.125 for this round.s
+
+end of game:
+looking better but still not turning off the delete functionality after
+a couple of scores, for the last score of the previous game.
+
+on qwirkle:
+end of game should have blue star, red x for a couple of rounds, then
+turns to blue star. also missing red x on final score last game until
+a couple of scores entered.
+expect: blue star on game end, red x on immediately preceding score. 
+
+on dominoes:
+also same issue of game end: needs blue star, now only shows up after a couple of score. and still missing red on final score of previous game.
+please advise if spec not clear.
+
+spec details:
+
+1. make cutoff after one score
+2. commit game to cloud after 1 minute. forget about additional scores. Flushing on app launch ok.
+3. stats / export while cached. use cached game immediately and remove if undone.
+4. use v2.1.125 unless unconventional
+
+Thanks!
+#### n126
+n126
+
+please update index.html, a scoring app.
+
+make version stamp reflect note number, please make
+v.2.1.126 for this round.
+
+see n125 and earlier for background. idea is that scores get
+a red x, when clicked, that score is deleted. after game end,
+not so easy to delete scores backed up. idea is that just that
+one final score for game end can be deleted just for a short time,
+until one (or 2) more scores recorded. so when game ends, put up
+the blue star status and also turn off (red x -> black - icon)
+ability to delete for previous scores, but let that one final
+one stay red for a bit. to delete a final score, delete not only it,
+but any subsequent scores, and continue game with players having
+totals from that time of the previous game. any lost scores will
+have to be added manually or replayed.
+
+right now 
+
+end of game:
+looking better but still not turning off the delete functionality after
+a couple of scores, for the last score of the previous game.
+
+on qwirkle:
+end of game should have blue star, red x on final score until a couple
+of more scores, then turn to black -.
+
+get: turns to blue star. but all score have red x. only final one should have
+red x. deleting final score should delete game end score as well, means
+caching game end scores before backing up to cloud. then continue play
+from the point where the final score was.
+
+on dominoes:
+also same issue of game end: all scores stay red, should only be final score.
+
+please advise if spec not clear.
+
+#### n127
+n127
+
+redo settings: to contests / options / scores:
+
+contests: (vs Players)
+.player1  first player
+.player2  second player
+.id       crypto.randomUUID
+          .id = name of contest = name of sheet tab = hash 
+.scorer   optional signature, not globally visible, api allows adding
+          this info, to any scores entered on this contest. it could
+          be used to filter later, but not shown.
+UI unchanged, just ask for players, use first 8 charcters of randomUUID
+
+options:
+    checkmarks:
+    cloud
+    dark
+    first
+
+    radio: (style)
+    scrabble - like domino, but no first, hands, just games
+    qwirkle - as is
+    domino - only one with first option
+
+    input:
+    max (0 for scrabble, qwirkle, 50 default for domino)
+    scorer (defaults to player1, can be updated)
+    id (fixed) (sheet id, useful for sharing)
+
+scores: (vs DATA)
+    as for current data
+
+add api to delete a score, based on timestamp. replace all last
+score tweak with simple removal of final game and deletion of
+subsequent scores.
+
+#### n128
+n128
+
+                            Settings
+
+CONTESTS
+    + on add CONTEST allow @23jl234l for player 1, meaning download
+    contest from sheet 23jl234l add add scores to it, adding
+    new contest ok. new "p1 vs v2" contest in table, switch to it.
+
+overall:
+    remove status box idea and use pop up msg boxes instead.
+    remove ?
+        have unhandled ui with generic pop up.
+
+recent scores:
+    reverse so type comes first, e.g. game Eric vs Eric game
+
+
+#### n129
+n129
+
+make all message box pop ups small and uniform - font like version stamp
+
+eliminate add players help message pop up
+flag any other unneccessary prompts
+show list of all prompts
+advise where info should show
+
+recent scores
+start with just last three games
+
+how to see version stamp
+
+
+#### n130
+n130
+
+click on recent scores should show help text, according to state:
+If game in progress:
+"Enter score first then click on player to credit.  Click red x to delete mistake."
+Else:
+the standard "Click player with high double..." message.
+
+recent scores should display an integral number of lines and not trunchate vertically.
+
+remove "hand" and "game" from recent scores, icon shows type
+
+
+#### n901
+n101
+
+next steps
+modularize, per tab? per db, ui, options functionality? per javascript, css, html?
+create options just read / write json, read / write scores
+
+check dominoes scores for alternate rules and implement as options
+create options for qwirkle, scrabble, pool
+abstract to recording of events categorized by previous attributes
+create local only version
+cleanup readme
+scores / status / bottom play display, make like score diplays on options, stats tabs, perhaps multiple select and a delete / cancel button.
+redo help to minimize output, replace green highlighing with green circle in upper right corner
+only show help if ? clicked
+implicit selection of first alternation: turn off after user double click on new game
+
+hold urls for cloud backup in spreadsheet with id provided by scorer.
+then make a copy of dominoes spreadsheet and add its exec url to
+spreadsheet. any way to automate dominoes spreadsheet construction with
+all those alerts? don't mind doing by hand for the first 10 users.
+advantage: user does not have to copy paste long strings.
+
+how do other games provide score history? Currently thinking of using
+cloudflare R2 or oracle, have free oracle ubuntu server.
+
+settings:
+
+contests: (vs Players)
+.player1  first player
+.player2  second player
+.id       crypto.randomUUID
+          .id = name of contest = name of sheet tab = hash 
+.scorer   optional signature, not globally visible, api allows adding
+          this info, to any scores entered on this contest. it could
+          be used to filter later, but not shown.
+
+
+options:
+    checkmarks:
+    cloud
+    dark
+    first
+
+    radio: (style)
+    scrabble
+    qwirkle
+    domino
+
+    input:
+    max
+
+scores: (vs DATA)
+    as for current data
+
+add api to delete a score, based on timestamp. replace all last
+score tweak with simple removal of final game and deletion of
+subsequent scores.
