@@ -8,7 +8,7 @@ Visit:
 
 [evanvliet.github.io/dominoes](https://evanvliet.github.io/dominoes/)
 
-You will see the main scoring tab. At the start of a game, tap the player who has the highest double; that player starts. Type `?` (or tap the help icon) for instructions. Help and status messages use larger text for readability. Who starts alternates on each hand.
+You will see the main scoring tab. At the start of a game, tap the player who has the highest double; that player starts.
 
 <img src="screenshots/first_screen.png" alt="Score screen waiting for selection of the player with the highest double" width="300">
 

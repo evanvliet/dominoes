@@ -1,0 +1,5 @@
+#!/bin/bash
+
+WIN_ID=$(getwindowid "iPhone Mirroring" --list | sed -ne '/37/s/.*=//p')
+OUT=${1:-ds.png}
+screencapture -o -l "$WIN_ID" $OUT
