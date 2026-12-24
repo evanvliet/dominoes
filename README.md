@@ -12,14 +12,13 @@ You will see the main scoring tab. At the start of a game, tap the player who ha
 
 <img src="screenshots/first_screen.png" alt="Score screen waiting for selection of the player with the highest double" width="300">
 
-At the start of a game, both player tiles show a green dot until you select who has the highest double. The keypad is disabled until you select a player; clicking it or elsewhere on the score screen shows the starting instructions. The status box confirms who goes first. After selecting the starting player, add scores by entering a number and clicking on the scorer.
 After some play, the status lists recent scores.
 Click the red **X** to delete a score, and possibly replace by adding another score.
 
 <img src="screenshots/after_scores.png" alt="Score screen with recent scores" width="300">
 
-When a player *dominoes* (plays all their tiles), the hand ends. First, enter any score from that play, then tap the domino tile below the **9** to mark the hand complete. The status area reports hand totals and who goes first next; player tiles are not highlighted during play. The message remains until the next click, which also performs its normal action and restores the recent-score display.
-After a domino, the player with the most points above the top score wins. The status area reports the winner and final score. Tap a player with the highest double to begin the next game.
+When a player *dominoes* (plays all their tiles), the hand ends. First, enter any score from that play, then tap the domino tile below the **9** to mark the hand complete. The status area reports hand totals. The game ends
+after a domino if the player has more than the top score and show in the recent scores.
 
 The middle tab is **Stats**; when games span at least three distinct years, it has a year filter (All or a year with recorded games). Use the arrows to move through years; the year field also accepts a year with recorded games. Double-click the year field to cycle forward at one-second intervals. It starts at the earliest year when All is selected, stops at the last year, and any click stops it at the year currently shown. Click the first section to cycle through points, averages, and games. The middle cycles through graphs of game and point scores, then all completed games in chronological date-and-score order. The history opens at the latest game; press `k` to scroll toward the past and `j` toward the future. The third has three histograms; click to see winning margins for each player, and another for both.
 
@@ -62,14 +61,12 @@ Cloud backup stores each contest in a tab of the Google spreadsheet associated w
 To use your own, you will need to edit it:
 
 1. Attach [code.gs](code.gs) to the spreadsheet that will hold backups, deploy it as an Apps Script web app.
-2. Set CLOUD_API_URL in [index.html](index.html) to the to the app's endpoint.
+2. Set CLOUD_API_URL in [index.html](index.html) to the app's endpoint.
 
 The script creates a four-column tab with an initial capacity of 500 scores plus a header row, then expands it as needed. Completed games are queued and uploaded when possible. A full sync downloads and merges cloud scores with local scores at startup—after the initial screen appears—or when the contest is selected, at most once per 24 hours. Cloud updates are append-only: an identical score at an existing minute is ignored, and if scores differ for the same minute, the server's score is kept. Cloud scores cannot be edited or erased in the app. There is also an api to delete a specific score by timestamp.
 
 Removing a contest in **Settings > Contests** removes its local data and cloud link after confirmation, but leaves the server tab intact. To restore it,
-use @ID where ID is on the Options page.
-
-
+add a new contest and set Player1 to @ID from the ID on Options.
 
 #### Security and troubleshooting
 
