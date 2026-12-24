@@ -6,7 +6,7 @@ A lightweight browser-based scorekeeper for domino games. Record games quickly, 
 
 Visit:
 
-[github.io/dominoes](https://evanvliet.github.io/dominoes/)
+[evanvliet.github.io/dominoes](https://evanvliet.github.io/dominoes/)
 
 You will see the main scoring tab. At the start of a game, tap the player who has the highest double; that player starts. Type `?` (or tap the help icon) for instructions. Help and status messages use larger text for readability. Who starts alternates on each hand.
 
@@ -27,9 +27,13 @@ Screenshots:
 
 | Stats | Settings |
 | :--- | :--- |
-| <img src="screenshots/stats.png" alt="Stats tab showing totals, recent games, and win margins" height="350"> | <img src="screenshots/options.png" alt="Settings tab showing contests and the Players, Cloud, Options, and Data subtabs" height="350"> |
+| <img src="screenshots/stats.png" alt="Stats tab showing totals, recent games, and win margins" height="350"> | <img src="screenshots/options.png" alt="Settings tab showing contests and the Contests, Options, and Scores subtabs" height="350"> |
 
-The last main tab is **Settings**. Its **Players**, **Cloud**, **Options**, and **Data** subtabs manage contests, sharing, game settings, and score transfer. In Players, select a contest or use **+** to add one and **−** to remove one. The default **Host vs Guest** contest cannot be removed. Options controls dark mode, the target score, and first-player guidance.
+The last main tab is **Settings**. Its **Contests**, **Options**, and **Scores** subtabs manage contests, game settings, and score transfer. Select one from Contests, 
+or use **+** to add one and **−** to remove one. The default **Host vs Guest** contest cannot be removed.
+
+Options controls dark mode, the target score, and first-player guidance. And also scoring style. Kwirkle is one digit per score auto alternation, 0 escape, 00 for
+pass, 012 for two digit score. Scrablle is simple like domino scoring, but no hands, and explicit end. Also enables cloud backup, and shows sharing id.
 
 ### Web App
 
@@ -54,23 +58,24 @@ The header contains the player names, followed by dates, times, and scores. Past
 
 ### Google Sheets Backup
 
-Cloud backup stores each contest in a tab of the Google spreadsheet associated with the Apps Script project. To set it up:
+Cloud backup stores each contest in a tab of the Google spreadsheet associated with the Apps Script project. The link to the backup is set in [index.html](index.html). 
+To use your own, you will need to edit it:
 
-1. Attach [code.gs](code.gs) to the spreadsheet that will hold backups, deploy it as an Apps Script web app, and configure the app's endpoint in [index.html](index.html). Set the deployment's access to suit the people who need to use it.
-2. In **Settings > Cloud**, enter a backup ID and optional scorekeeper, then select **Enable**. The ID is the sheet-tab name; choose a hard-to-guess value. The scorekeeper defaults to the first player. Its setting is stored locally, and the scorekeeper is recorded with each uploaded score.
-3. Enabling links to an existing tab if its player names match exactly, or creates a new tab. There is no separate Save action. To change the ID or scorekeeper while enabled, disable Cloud, edit the settings, and enable it again. The app does not rename the previous tab.
+1. Attach [code.gs](code.gs) to the spreadsheet that will hold backups, deploy it as an Apps Script web app.
+2. Set CLOUD_API_URL in [index.html](index.html) to the to the app's endpoint.
 
-<img src="screenshots/cloud.png" alt="Settings Cloud subtab with the backup ID and scorekeeper fields" width="300">
+The script creates a four-column tab with an initial capacity of 500 scores plus a header row, then expands it as needed. Completed games are queued and uploaded when possible. A full sync downloads and merges cloud scores with local scores at startup—after the initial screen appears—or when the contest is selected, at most once per 24 hours. Cloud updates are append-only: an identical score at an existing minute is ignored, and if scores differ for the same minute, the server's score is kept. Cloud scores cannot be edited or erased in the app. There is also an api to delete a specific score by timestamp.
 
-The script creates a four-column tab with an initial capacity of 500 scores plus a header row, then expands it as needed. Completed games are queued and uploaded when possible. A full sync downloads and merges cloud scores with local scores at startup—after the initial screen appears—or when the contest is selected, at most once per 24 hours. Cloud updates are append-only: an identical score at an existing minute is ignored, and if scores differ for the same minute, the server's score is kept. Cloud scores cannot be edited or erased in the app.
+Removing a contest in **Settings > Contests** removes its local data and cloud link after confirmation, but leaves the server tab intact. To restore it,
+use @ID where ID is on the Options page.
 
-Removing a contest in **Settings > Players** removes its local data and cloud link after confirmation, but leaves the server tab intact. To restore it, select or add the same player names, then link or download the tab using its backup ID.
+
 
 #### Security and troubleshooting
 
 The script does not authenticate individual app users. The backup ID is a shared secret, not an account or encryption: anyone who can reach the deployed web app and knows the ID can download scores and add scores. If the deployment allows anonymous access, do not rely on Google sign-in or CORS to protect the backup. Use a unique, hard-to-guess ID; do not publish it or put sensitive information in player names or scores. Disabling Cloud only stops syncing from that local app. To invalidate an exposed ID, rename or delete its spreadsheet tab, or restrict/remove the web-app deployment; update the ID in clients that should keep access.
 
-If sync fails, open **Settings > Cloud** and select **Copy diagnostics**. The report includes the failed operation, elapsed time, HTTP status, server message, and app/script versions; it excludes the backup ID. Check that the ID and player names match the spreadsheet tab, that the web app is deployed at the configured endpoint, and that the deployment can access the spreadsheet. The deployment owner can also inspect the Apps Script project's **Executions** for server-side failures. Unsent scores remain local; newly completed games that fail to upload also remain queued. They can be retried on a later sync.
+If sync fails, open **Settings > Options** and select **Copy diagnostics**. The report includes the failed operation, elapsed time, HTTP status, server message, and app/script versions; it excludes the backup ID. Check that the ID and player names match the spreadsheet tab, that the web app is deployed at the configured endpoint, and that the deployment can access the spreadsheet. The deployment owner can also inspect the Apps Script project's **Executions** for server-side failures. Unsent scores remain local; newly completed games that fail to upload also remain queued. They can be retried on a later sync.
 
 The server reads ISO timestamps, spreadsheet date cells, and legacy JavaScript date strings in the Date column. Redeploy [code.gs](code.gs) after updating it so the web app uses the current script.
 
