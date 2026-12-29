@@ -1,0 +1,11 @@
+name = "dominoes-r2-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-25"
+
+[[r2_buckets]]
+binding = "DOMINOES_BUCKET"
+bucket_name = "dominoes-contests"
+
+[vars]
+SCRIPT_VERSION = "r2.1.0"
+ALLOWED_ORIGIN = "https://evanvliet.github.io"
