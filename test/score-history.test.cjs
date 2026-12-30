@@ -34,6 +34,12 @@ test('new history stays at the bottom across consecutive renders', () => {
     })
   };
   const context = vm.createContext({ S: state, document, requestAnimationFrame: callback => frames.push(callback) });
+  const deletableStart = html.indexOf('function isScoreDeletable(');
+  const deletableEnd = html.indexOf('\nfunction recalcTotals(', deletableStart);
+  vm.runInContext(html.slice(deletableStart, deletableEnd), context);
+  const fitStart = html.indexOf('function fitHistoryRows(');
+  const fitEnd = html.indexOf('\nfunction patchMiniHistory(', fitStart);
+  vm.runInContext(html.slice(fitStart, fitEnd), context);
   vm.runInContext(html.slice(start, end), context);
   const entries = Array.from({ length: 5 }, (_, id) => ({ id, kind: 'score', points: 1 }));
 

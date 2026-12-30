@@ -148,7 +148,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
 /* mini history */
 .hist-mini{flex:1 1 auto;overflow-y:auto;height:100%;min-height:0;max-height:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:3px;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;-ms-overflow-style:none;}
 .hist-mini::-webkit-scrollbar{display:none;}
-.hist-mini-row{display:grid;grid-template-columns:20px 38px minmax(0,1fr);align-items:center;gap:8px;font-size:14px;color:var(--color-text-secondary);min-height:22px;max-height:22px;height:22px;opacity:1;transform:translateY(0);will-change:transform,opacity,max-height,margin;transition:transform 0.28s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease-out,max-height 0.28s cubic-bezier(0.16,1,0.3,1),min-height 0.28s cubic-bezier(0.16,1,0.3,1),height 0.28s cubic-bezier(0.16,1,0.3,1),margin 0.28s cubic-bezier(0.16,1,0.3,1),padding 0.28s cubic-bezier(0.16,1,0.3,1);}
+.hist-mini-row{display:grid;grid-template-columns:20px 38px minmax(0,1fr);align-items:center;gap:8px;font-size:16px;color:var(--color-text-secondary);min-height:22px;max-height:22px;height:22px;opacity:1;transform:translateY(0);will-change:transform,opacity,max-height,margin;transition:transform 0.28s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease-out,max-height 0.28s cubic-bezier(0.16,1,0.3,1),min-height 0.28s cubic-bezier(0.16,1,0.3,1),height 0.28s cubic-bezier(0.16,1,0.3,1),margin 0.28s cubic-bezier(0.16,1,0.3,1),padding 0.28s cubic-bezier(0.16,1,0.3,1);}
 .hist-mini-row.entering{transform:translateY(18px);opacity:0;max-height:22px;min-height:22px;}
 .hist-mini-row.enter-active{transform:translateY(0);opacity:1;max-height:22px;min-height:22px;}
 .hist-mini-row.exiting-top{transform:translateY(-20px);opacity:0;max-height:0 !important;min-height:0 !important;height:0 !important;margin-top:-3px !important;margin-bottom:0 !important;padding:0 !important;pointer-events:none;}
@@ -216,7 +216,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
   .status-bar{min-height:118px;padding:8px 10px;}
   .score-status{height:auto;min-height:118px;max-height:none;}
   .hist-mini{height:100%;max-height:100%;min-height:0;gap:3px;}
-  .hist-mini-row{gap:6px;font-size:12.5px;height:22px;min-height:22px;}
+  .hist-mini-row{gap:6px;font-size:15px;height:22px;min-height:22px;}
   .radio-group label{min-height:36px;padding:6px 4px;}
   .action-btn{padding:8px;font-size:13px;margin-bottom:8px;}
   textarea.export-area{height:120px;padding:7px;}
@@ -230,7 +230,7 @@ html,body{height:100%;background:var(--color-background-tertiary);font-family:va
   .status-bar{min-height:116px;padding:7px 8px;}
   .score-status{height:auto;min-height:116px;max-height:none;}
   .hist-mini{height:100%;max-height:100%;min-height:0;gap:2px;}
-  .hist-mini-row{font-size:12px;height:21px;min-height:21px;}
+  .hist-mini-row{font-size:14px;height:21px;min-height:21px;}
 }
 .copy-status{font-size:12px;color:#1D9E75;text-align:center;margin-top:5px;min-height:18px;}
 textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospace;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:9px;background:var(--color-background-secondary);color:var(--color-text-secondary);resize:none;margin-top:9px;-webkit-user-select:text;user-select:text;}
@@ -330,6 +330,14 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .contest-buttons{display:flex;flex-direction:column;gap:8px;}
 .contest-buttons .action-btn{margin:0;font-size:20px;padding:4px;}
 .player-entry{margin-top:auto;}
+.contest-details{display:flex;flex-direction:column;gap:8px;margin-top:auto;}
+.contest-details-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.contest-details-grid.three{grid-template-columns:1fr 1fr 1.25fr;}
+.contest-details-grid label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;font-weight:600;color:var(--color-text-secondary);}
+.contest-details-grid .cloud-input{min-width:0;height:36px;font-size:13px;}
+.contest-details-grid input[type=checkbox]{width:18px;height:18px;margin:3px 0;accent-color:#1D9E75;}
+.contest-details-grid input[type=number]{width:100%;}
+.contest-details-grid select{width:100%;height:36px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font:inherit;font-size:13px;padding:5px;}
 .property-sheet .action-btn:disabled{opacity:0.4;cursor:default;}
 .property-sheet .cloud-form-row{grid-template-columns:95px minmax(0,1fr);}
 .property-options{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;padding:8px 6px 0;overflow-y:auto;}
@@ -349,7 +357,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 .score-status.blank{visibility:hidden;}
 .msg-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;}
 .msg-box{width:240px;max-width:80vw;padding:10px 12px;text-align:center;background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);box-shadow:0 4px 16px rgba(0,0,0,0.18);}
-.msg-text{font-family:var(--font-sans);font-size:13px;line-height:1.35;font-weight:400;color:var(--color-text-secondary);white-space:pre-line;overflow-wrap:anywhere;}
+.msg-text{font-family:var(--font-sans);font-size:16px;line-height:1.35;font-weight:400;color:var(--color-text-secondary);white-space:pre-line;overflow-wrap:anywhere;}
 .hist-mini{scroll-snap-type:y mandatory;}
 .hist-mini-row{scroll-snap-align:start;flex-shrink:0;}
 </style>
@@ -357,7 +365,7 @@ textarea.export-area{width:100%;height:145px;font-size:12px;font-family:monospac
 <body>
 <div class="app" id="app"></div>
 <script>
-const APP_VERSION = 'v2.1.132';
+const APP_VERSION = 'v2.1.135';
 const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbwrnuDXka6wp3dc9nqUnB11rWmP0-VqpQ7GyFsNTV4cJ2WqeCUNsZmJqE2Af2LuTzg/exec';
 const BACKUP_URL_KEY = 'dom_backup_url';
 const BACKUP_ENABLED_KEY = 'dom_backup_enabled';
@@ -383,6 +391,32 @@ function generateContestId(){
     return crypto.randomUUID().slice(0,8);
   }
   return 'xxxxxxxx'.replace(/x/g, () => Math.floor(Math.random()*16).toString(16));
+}
+
+function moveContestToNewId(oldId){
+  updateContest();
+  let newId='';
+  do {
+    newId=generateContestId();
+  } while(newId===oldId || S.contests[newId]);
+  const contest=S.contests[oldId];
+  if(contest) {
+    contest.id=newId;
+    S.contests[newId]=contest;
+    delete S.contests[oldId];
+  }
+  S.contestId=newId;
+  const oldConfig=getBackupConfig(oldId);
+  if(oldConfig.sheetName || oldConfig.enabled) setBackupConfig(newId,{...oldConfig,sheetName:newId});
+  const configs=readBackupConfigs();
+  delete configs[oldId];
+  localStorage.setItem(BACKUP_CONFIG_KEY,JSON.stringify(configs));
+  if(!oldConfig.sheetName && !oldConfig.enabled) setBackupConfig(newId,{sheetName:newId,enabled:false,scorekeeper:S.scorekeeperName||S.names[0]||''});
+  localStorage.removeItem(CLOUD_SYNC_PREFIX+oldId);
+  S.cloudSheetName=newId;
+  save();
+  render();
+  return newId;
 }
 
 function contestStyle(value){
@@ -556,6 +590,11 @@ const S={
   lastContestId:'',
   lastNames:['',''],
   newNames:['',''],
+  newContestId:'',
+  newContestDark:false,
+  newContestStyle:'domino',
+  newContestTarget:50,
+  newContestScorer:'',
   statsBox1:0,
   statsBox2:0,
   statsBox3:0,
@@ -716,11 +755,11 @@ function updateImportButton(text){
 }
 
 async function saveCloudSettings(enable=S.backupEnabled){
-  const contest=S.contestId;
+  let contest=S.contestId;
   const names=[...S.names];
-  const sheetName=String(contest || S.cloudSheetName || '');
+  let sheetName=String(S.cloudSheetName || contest || '');
   const scorekeeper=String(S.scorekeeperName || S.cloudScorekeeper || names[0] || '').trim();
-  const epoch=getClearEpoch(contest);
+  let epoch=getClearEpoch(contest);
   if(!contest){
     setStatus('Select a contest first.',0,'error');
     return;
@@ -735,16 +774,24 @@ async function saveCloudSettings(enable=S.backupEnabled){
       const previous=getBackupConfig(contest);
       let scriptVersion=previous.scriptVersion;
       if(enable && (!previous.enabled || previous.sheetName!==sheetName)){
-        const response=await fetch(`${CLOUD_API_URL}?sheet=${encodeURIComponent(sheetName)}`,{mode:'cors',cache:'no-store'});
-        if(!response.ok) throw new Error(`Cloud lookup failed (${response.status})`);
-        let result=await response.json();
-        if(result.status!=='success'){
+        let result=null;
+        for(let attempt=0; attempt<20; attempt++){
+          const response=await fetch(`${CLOUD_API_URL}?sheet=${encodeURIComponent(sheetName)}`,{mode:'cors',cache:'no-store'});
+          if(!response.ok) throw new Error(`Cloud lookup failed (${response.status})`);
+          result=await response.json();
+          if(result.status==='success') break;
           if(!/^(?:Error: )?Sheet not found$/.test(String(result.message || ''))) throw new Error(result.message || 'Cloud lookup failed');
           const created=await fetch(CLOUD_API_URL,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({mode:'create',sheet:sheetName,names})});
           if(!created.ok) throw new Error(`Sheet creation failed (${created.status})`);
           result=await created.json();
-          if(result.status!=='success') throw new Error(result.message || 'Sheet creation failed');
+          if(result.status==='success') break;
+          if(!/already in use/i.test(String(result.message || ''))) throw new Error(result.message || 'Sheet creation failed');
+          const oldContest=contest;
+          sheetName=moveContestToNewId(oldContest);
+          contest=sheetName;
+          epoch=0;
         }
+        if(!result || result.status!=='success') throw new Error('Could not allocate a unique contest ID.');
         if(!playerNamesMatch(result.names,names)) throw new Error('Player names do not match the backup sheet.');
         scriptVersion=String(result.script_version || '');
       }
@@ -974,6 +1021,11 @@ function beginPlayerEntry(){
   S.lastContestId=S.contestId;
   S.lastNames=[...S.names];
   S.newNames=['',''];
+  S.newContestId=generateContestId();
+  S.newContestDark=(S.theme==='dark');
+  S.newContestStyle='domino';
+  S.newContestTarget=50;
+  S.newContestScorer='';
   S.showNewContestInputs=true;
   S.optionsDataMode='new-contest';
   S.optionsDataText='';
@@ -1441,8 +1493,16 @@ function createContestFromData(){
     setStatus('Enter both player names.',5000,'error');
     return;
   }
-  const newId = generateContestId();
-  S.contests[newId] = createEmptyContest(names, newId);
+  let newId=String(S.newContestId || generateContestId());
+  while(S.contests[newId]) newId=generateContestId();
+  const contest=createEmptyContest(names,newId);
+  contest.theme=(S.theme==='dark')?'dark':'system';
+  contest.style='domino';
+  contest.qwirkle=false;
+  contest.target=50;
+  contest.scorer='';
+  contest.scorekeeperName='';
+  S.contests[newId]=contest;
   S.showNewContestInputs=false;
   S.optionsDataMode='empty';
   S.optionsDataText='';
@@ -1570,7 +1630,7 @@ function load(){
     S.qwirkle = S.style === 'qwirkle';
     if(typeof S.qwirkleActivePlayer === 'undefined') S.qwirkleActivePlayer = -1;
     if(typeof S.qwirkleAwaitSecondDigit === 'undefined') S.qwirkleAwaitSecondDigit = false;
-    if(!['contests','options','scores'].includes(S.optionsTab)) S.optionsTab = 'contests';
+    if(!['contests','scores'].includes(S.optionsTab)) S.optionsTab = 'contests';
     if(!Array.isArray(S.lastGameRecentScores)) S.lastGameRecentScores = [];
     if(typeof S.helpMessage === 'undefined') S.helpMessage = '';
     if(typeof S.helpTab === 'undefined') S.helpTab = -1;
@@ -2004,7 +2064,6 @@ function showHelp(){
   } else if (S.tab === 2) {
     S.helpMessage = {
       contests:'Select a contest, add players with + (or enter @ID as Player 1 to download one), or remove a local contest with −.',
-      options:'Toggle Cloud, Dark mode, and First player indicator. Choose game style (Scrabble, Qwirkle, Domino), Max score (Domino only), Scorer, and view the contest ID.',
       scores:'Copy scores to export, or add rows and select Import. The header must match the selected contest.'
     }[S.optionsTab] || '';
   } else {
@@ -2603,7 +2662,13 @@ function deleteRecord(id){
   S.records.splice(idx,1);
   S.scoreHistory=S.scoreHistory.filter(entry=>entry.id!==id);
   recalcTotals();
-  save();render();
+  S.shouldScrollHistory=true;
+  save();
+  if(typeof document !== 'undefined' && typeof document.querySelector==='function' && typeof patchMiniHistory==='function'){
+    patchMiniHistory(S.scoreHistory);
+  }else if(typeof render==='function'){
+    render();
+  }
 }
 
 function deleteScore(id){
@@ -2612,13 +2677,13 @@ function deleteScore(id){
   if(!isScoreDeletable(historyEntry)) return;
   const idx = S.records.findIndex(r => r.id === id);
   if (idx === -1) return;
-  const row = document.querySelector(`.hist-mini-row[data-history-id="${id}"]`);
-  if (row) {
+  const row = typeof document !== 'undefined'
+    ? document.querySelector(`.hist-mini-row[data-history-id="${id}"]`)
+    : null;
+  if(row){
     row.classList.add('removing');
-    setTimeout(() => {
-      deleteRecord(id);
-    }, 220);
-  } else {
+    setTimeout(()=>deleteRecord(id),220);
+  }else{
     deleteRecord(id);
   }
 }
@@ -2989,9 +3054,12 @@ function handleContestChange(val) {
   } else if (val && S.contests[val]) {
     S.showNewContestInputs = false;
     S.newNames = ['', ''];
-    S.optionsDataMode='empty';
     S.optionsDataText='';
     switchContest(val);
+    S.optionsDataMode='contest-details';
+    S.optionsDataText='';
+    save();
+    render();
   }
 }
 
@@ -3012,6 +3080,24 @@ function cancelNewContest() {
     ? S.lastContestId
     : Object.keys(S.contests)[0];
   switchContest(target);
+}
+
+function saveContestDetails(){
+  const style=document.getElementById('contest-style');
+  if(style) setContestStyle(style.value);
+  const dark=document.getElementById('contest-dark');
+  if(dark) toggleDarkMode(dark.checked);
+  const target=document.getElementById('contest-max');
+  if(target && S.style==='domino'){
+    S.target=Math.max(25,parseInt(target.value)||50);
+  }
+  const scorer=document.getElementById('contest-scorer');
+  if(scorer) setScorerName(scorer.value);
+  updateContest();
+  S.optionsDataMode='empty';
+  save();
+  render();
+  setStatus('Contest saved.',3000,'info');
 }
 
 function switchContest(contestIdOrNames, skipCurrentUpdate = false) {
@@ -3116,7 +3202,7 @@ function switchContest(contestIdOrNames, skipCurrentUpdate = false) {
 }
 
 function setOptionsTab(tab){
-  const mapped = { players:'contests', cloud:'options', data:'scores' }[tab] || tab;
+  const mapped = { players:'contests', data:'scores', options:'contests' }[tab] || tab;
   S.optionsTab=mapped;
   S.optionsDataMode='empty';
   S.optionsDataDirty=false;
@@ -3125,11 +3211,6 @@ function setOptionsTab(tab){
   S.statusUntil=0;
   S.helpMessage='';
   S.helpTab=-1;
-  if(mapped==='options'){
-    const config=getBackupConfig();
-    S.cloudSheetName=S.contestId;
-    S.cloudScorekeeper=S.scorekeeperName || config.scorekeeper || S.names[0] || '';
-  }
   save();
   render();
 }
@@ -3207,11 +3288,6 @@ function setTab(t){
     S.showNewContestInputs = false;
     S.optionsDataMode='empty';
     S.optionsDataDirty=false;
-    if(S.optionsTab==='options'){
-      const config=getBackupConfig();
-      S.cloudSheetName=S.contestId;
-      S.cloudScorekeeper=S.scorekeeperName || config.scorekeeper || S.names[0] || '';
-    }
   }
   save();
   render();
@@ -3622,7 +3698,7 @@ function render(){
       return `<button type="button" class="contest-item ${isSelected?'selected':''}" aria-pressed="${isSelected}" value="${escapeHTML(k)}" onclick="handleContestChange(this.value)">${label}</button>`;
     }).join('');
     const dataMode = S.optionsDataMode || 'empty';
-    const optionsTab = ['contests','options','scores'].includes(S.optionsTab) ? S.optionsTab : 'contests';
+    const optionsTab = ['contests','scores'].includes(S.optionsTab) ? S.optionsTab : 'contests';
     const contestTitle = S.names[0] && S.names[1]
       ? `${escapeHTML(S.names[0])}<span class="vs-label">vs</span>${escapeHTML(S.names[1])}`
       : 'Select a contest';
@@ -3639,41 +3715,34 @@ function render(){
         </div>
         ${dataMode==='new-contest' ? `
           <div class="player-entry">
-            <div class="contest-form-row"><label for="new-player-1">Player 1</label><input id="new-player-1" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[0]) || '')}" oninput="S.newNames[0]=this.value"/></div>
-            <div class="contest-form-row"><label for="new-player-2">Player 2</label><input id="new-player-2" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[1]) || '')}" oninput="S.newNames[1]=this.value"/></div>
+            <div class="contest-details-grid">
+              <label>Player 1<input id="new-player-1" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[0]) || '')}" oninput="S.newNames[0]=this.value"/></label>
+              <label>Player 2<input id="new-player-2" class="cloud-input" type="text" value="${escapeHTML((S.newNames && S.newNames[1]) || '')}" oninput="S.newNames[1]=this.value"/></label>
+            </div>
             <div class="data-actions"><button class="action-btn primary" onclick="createContestFromData()">Add</button><button class="action-btn" onclick="cancelNewContest()">Cancel</button></div>
+          </div>
+        ` : dataMode==='contest-details' ? `
+          <div class="contest-details">
+            <div class="contest-details-grid three">
+              <label>Dark<input id="contest-dark" type="checkbox" ${S.theme==='dark'?'checked':''}/></label>
+              <label>Max<input id="contest-max" class="cloud-input" type="number" min="25" max="500" step="25" value="${S.style==='domino'?S.target:0}" ${S.style==='domino'?'':'disabled'} inputmode="numeric"/></label>
+              <label>Style<select id="contest-style" onchange="setContestStyle(this.value)">
+                <option value="scrabble" ${S.style==='scrabble'?'selected':''}>Scrabble</option>
+                <option value="qwirkle" ${S.style==='qwirkle'?'selected':''}>Qwirkle</option>
+                <option value="domino" ${S.style==='domino'?'selected':''}>Domino</option>
+              </select></label>
+            </div>
+            <div class="contest-details-grid">
+              <label>ID<input class="cloud-input" type="text" value="${escapeHTML(S.contestId || '')}" readonly/></label>
+              <label>Scorer<input id="contest-scorer" class="cloud-input" type="text" value="${escapeHTML(S.scorekeeperName || '')}" placeholder="${escapeHTML(S.names[0] || '')}"/></label>
+            </div>
+            <div class="data-actions"><button class="action-btn primary" onclick="saveContestDetails()">Save</button><button class="action-btn" onclick="cancelOptionsData()">Cancel</button></div>
           </div>
         ` : ''}
         ${dataMode==='erase-confirm' && S.clearConfirm ? `
           <div class="erase-confirm-copy">Erase local data for ${S.clearConfirm.names.map(escapeHTML).join(' vs ')}? The server copy remains.</div>
           <div class="data-actions"><button class="action-btn" onclick="cancelClearConfirmation()">Cancel</button><button class="action-btn danger" onclick="performClearScores()">Erase</button></div>
         ` : ''}`;
-    }else if(optionsTab==='options'){
-      const isDomino = S.style==='domino';
-      const hasCloudDiagnostic=S.cloudSyncDiagnostic && S.cloudSyncDiagnosticContest===currentKey;
-      panel = `<div class="property-options">
-        <div class="property-options-group">
-          <div class="property-options-checks">
-            <label><input id="cloud-enabled" type="checkbox" ${S.backupEnabled?'checked':''} onchange="setBackupEnabled(this.checked)"/> Cloud</label>
-            <label><input id="dark-enabled" type="checkbox" ${S.theme==='dark'?'checked':''} onchange="toggleDarkMode(this.checked)"/> Dark</label>
-            <label class="${isDomino?'':'disabled'}"><input id="alternate-enabled" type="checkbox" ${isDomino && S.alternate?'checked':''} ${isDomino?'':'disabled'} onchange="toggleAlternate(this.checked)"/> First</label>
-          </div>
-        </div>
-        <div class="property-options-group">
-          <div class="property-options-label">Style</div>
-          <div class="property-options-radios" role="radiogroup" aria-label="Style">
-            <label><input type="radio" name="contest-style" value="scrabble" ${S.style==='scrabble'?'checked':''} onchange="setContestStyle('scrabble')"/> Scrabble</label>
-            <label><input type="radio" name="contest-style" value="qwirkle" ${S.style==='qwirkle'?'checked':''} onchange="setContestStyle('qwirkle')"/> Qwirkle</label>
-            <label><input type="radio" name="contest-style" value="domino" ${S.style==='domino'?'checked':''} onchange="setContestStyle('domino')"/> Domino</label>
-          </div>
-        </div>
-        <div class="property-options-group">
-          <div class="cloud-form-row"><label for="target-score">Max</label><input id="target-score" class="cloud-input" type="number" value="${isDomino?S.target:0}" min="${isDomino?'25':'0'}" max="500" step="25" ${isDomino?'':'disabled'} onchange="S.target=Math.max(25,parseInt(this.value)||50);S.status='';save();render();" inputmode="numeric"/></div>
-          <div class="cloud-form-row"><label for="scorer-name">Scorer</label><input id="scorer-name" class="cloud-input" type="text" value="${escapeHTML(S.scorekeeperName || '')}" placeholder="${escapeHTML(S.names[0] || '')}" oninput="setScorerName(this.value)"/></div>
-          <div class="cloud-form-row"><label for="contest-id">ID</label><input id="contest-id" class="cloud-input" type="text" value="${escapeHTML(S.contestId || '')}" readonly aria-label="Contest ID"/></div>
-        </div>
-      </div>`;
-      panelAction = hasCloudDiagnostic ? `<button class="action-btn" onclick="copyCloudDiagnostics(this)">Copy diagnostics</button>` : '';
     }else if(optionsTab==='scores'){
       panel = `<textarea id="options-data" class="export-area" rows="10" aria-label="Scores" onscroll="snapOptionsDataScroll(this)" oninput="S.optionsDataText=this.value;S.optionsDataDirty=true;updateImportButton(this.value)">${escapeHTML(S.optionsDataDirty ? S.optionsDataText : getExportText())}</textarea>
         `;
@@ -3683,7 +3752,7 @@ function render(){
     content = `
       <div class="options-heading" onclick="showVersionStamp()">${contestTitle}</div>
       <div class="options-tabs" role="tablist" aria-label="Settings">
-        ${['contests','options','scores'].map(tab =>
+        ${['contests','scores'].map(tab =>
           `<button class="options-tab ${optionsTab===tab?'active':''}" role="tab" aria-selected="${optionsTab===tab}" onclick="setOptionsTab('${tab}')">${tab[0].toUpperCase()+tab.slice(1)}</button>`
         ).join('')}
       </div>

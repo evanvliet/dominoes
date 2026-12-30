@@ -73,6 +73,61 @@ test('removing a contest selects the next contest and preserves the protected de
   assert.equal(state.status, 'Local contest erased.');
 });
 
+test('n135 clicking a contest opens filled details', () => {
+  const { context, state } = createApp();
+  context.switchContest(['One', 'Two']);
+  state.theme = 'dark';
+  state.style = 'qwirkle';
+  state.target = 50;
+  state.scorekeeperName = 'Sam';
+  context.updateContest();
+  context.handleContestChange(state.contestId);
+  assert.equal(state.optionsDataMode, 'contest-details');
+  assert.equal(state.names.join(' vs '), 'One vs Two');
+});
+
+test('n136 existing contest settings preserve names while new contest asks for names only', () => {
+  const { context, state, fields } = createApp();
+  context.switchContest(['One', 'Two']);
+  context.handleContestChange(state.contestId);
+
+  fields['contest-style'] = { value: 'scrabble' };
+  fields['contest-dark'] = { checked: true };
+  fields['contest-max'] = { value: '100' };
+  fields['contest-scorer'] = { value: 'Sam' };
+  context.saveContestDetails();
+
+  assert.equal(state.names.join(' vs '), 'One vs Two');
+  assert.equal(state.optionsDataMode, 'empty');
+  assert.equal(state.scorekeeperName, 'Sam');
+
+  context.beginPlayerEntry();
+  assert.equal(state.optionsDataMode, 'new-contest');
+  assert.deepEqual([...state.newNames], ['', '']);
+});
+
+test('n135 recent scores keep deletion controls on the last two games only', () => {
+  const { context, state } = createApp();
+  state.records = [
+    { id: 1, type: 'score', who: 0, pts: 1 },
+    { id: 2, type: 'score', who: 1, pts: 2 },
+    { id: 3, type: 'score', who: 0, pts: 3 },
+    { id: 4, type: 'score', who: 1, pts: 4 }
+  ];
+  state.scoreHistory = [
+    { id: 'game:1', kind: 'game' },
+    { id: 1, kind: 'score', points: 1 },
+    { id: 'game:2', kind: 'game' },
+    { id: 2, kind: 'score', points: 2 },
+    { id: 'game:3', kind: 'game' },
+    { id: 3, kind: 'score', points: 3 },
+    { id: 4, kind: 'score', points: 4 }
+  ];
+  assert.equal(context.isScoreDeletable(state.scoreHistory[1]), false);
+  assert.equal(context.isScoreDeletable(state.scoreHistory[3]), true);
+  assert.equal(context.isScoreDeletable(state.scoreHistory[5]), true);
+});
+
 test('n116 disables Cloud Enable and Data Import until input exists', () => {
   const { context } = createApp();
   assert.equal(context.validCloudSheetName(''), false);
