@@ -1,0 +1,12 @@
+name = "dominoes"
+main = "src/worker.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "DOMINOES_BUCKET"
+bucket_name = "babu"
+
+[vars]
+SCRIPT_VERSION = "r2.1.0"
+ALLOWED_ORIGIN = "https://evanvliet.github.io https://count0.cc"
