@@ -2932,3 +2932,82 @@ scores: (vs DATA)
 add api to delete a score, based on timestamp. replace all last
 score tweak with simple removal of final game and deletion of
 subsequent scores.
+#### n131
+n131
+
+Enter both player names.
+Or @789af87e for Player1 to get contest with that ID.
+
+click on recent scores should show help text, according to state:
+If game in progress:
+"Enter score first then click on player to credit.  Click red x to delete mistake."
+Else:
+the standard "Click player with high double..." message.
+
+recent scores should display an integral number of lines and not trunchate vertically.
+
+remove "hand" and "game" from recent scores, icon shows type
+
+#### n133
+n133
+
+recent scores:
+increase font 2 or 3 points, just enough for five scores on a iphone 13 mini
+when deleting score, just scroll down, no redraw
+
+alert box:
+increase font also as for scores above.
+
+unique id:
+return failure in case of collision at contest sync creation time
+client retries with new id until success
+
+redo contest tab, fold in options. so click on contest and details display
+just as on the + button adding new contest.  delete current options tab.
+
+player1    player2
+dark   max  style
+<ID>   scorer
+
+Add (for new) or Save     Cancel
+
+
+#### n134
+n134
+
+settings, contests, +
+get: old player1, player2 dialog
+expect: new dialog with options stuff
+
+settings, contests, click existing contest
+get: nothing
+expect: new dialog with options stuff filled in
+
+score deletion:
+get: jumpy redraw
+expect: smooth scrolling
+
+recent scores: game end
+get: previous games have scores with red x's
+expect: only last game scores have red x's and can be deleted, earlier games not
+
+#### n135
+n135
+
+deletion of recent scores after game end:
+get: all previous scores lose their red x's
+expect: scores from immediate preceding games to still have red x's
+
+settings, contest, seletc existing contest
+get: no addtional UI
+expect: options UI filled out
+
+#### n136
+n136
+
+settings: contest
+redo so "options UI" shows in bottom half for existing contest
+i.e. without player name fields and with save cancel buttons
+
+for new contest, ui like former code, just ask for player names
+and let @id on player1 import cloud contest as before. with add cancel buttons
